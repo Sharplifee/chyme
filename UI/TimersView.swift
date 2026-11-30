@@ -1,6 +1,21 @@
 import SwiftUI
 
 struct TimersView: View {
+    var body: some View {
+        #if os(watchOS)
+        WatchTimersView()
+        #else
+        TimerFormView()
+        #endif
+    }
+}
+
+/// The full timer form: Crown/wheel duration, label, sound, stop-after, linking.
+/// The whole Timers tab on iPhone; the Custom page on the watch.
+struct TimerFormView: View {
+    var showActive = true
+    var dismissOnStart = false
+    @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var clock: ClockController
     @State private var seconds = Int(ChymeStore().defaultComplicationDuration)
     @State private var label = ""
@@ -9,7 +24,7 @@ struct TimersView: View {
     @State private var linked = false
     var body: some View {
         List {
-            if !clock.snapshot.timers.isEmpty {
+            if showActive && !clock.snapshot.timers.isEmpty {
                 Section("Active Timers") {
                     ForEach(clock.snapshot.timers) { timer in TimerCard(timer: timer) }
                 }
@@ -24,7 +39,9 @@ struct TimersView: View {
                     let name = label.trimmingCharacters(in: .whitespacesAndNewlines)
                     // Runs on this device by itself. "Also on …" starts a linked copy on the other one.
                     let timer = ChymeTimer(label: name.isEmpty ? "Timer" : name, duration: Double(seconds), autoDismiss: autoDismiss, soundName: sound, linked: linked ? true : nil)
-                    Task { await clock.send(ClockCommand(action: "startTimer", timer: timer)) }
+                    Task {
+                        if await clock.send(ClockCommand(action: "startTimer", timer: timer)), dismissOnStart { dismiss() }
+                    }
                 }.disabled(seconds == 0 || clock.busy).listRowBackground(Color.clear)
             } header: {
                 Text("New Timer")
@@ -47,7 +64,7 @@ struct TimersView: View {
                 #endif
             }
         }
-        .navigationTitle("Timers")
+        .navigationTitle(showActive ? "Timers" : "Custom")
         .onChange(of: clock.suggestedDuration) { _, value in
             if let value { seconds = value; clock.suggestedDuration = nil }
         }
