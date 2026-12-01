@@ -50,7 +50,6 @@ final class PresetStore: ObservableObject {
 struct WatchTimersView: View {
     @EnvironmentObject private var clock: ClockController
     @StateObject private var store = PresetStore.shared
-    @State private var showCustom = false
     private let columns = [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)]
 
     var body: some View {
@@ -73,20 +72,17 @@ struct WatchTimersView: View {
                             .accessibilityLabel("Start \(preset.spoken) timer")
                             .accessibilityIdentifier("preset-\(preset.seconds)")
                         }
-                        PresetButton(value: "+", unit: "CUSTOM") { showCustom = true }
+                        PresetButton(value: "+", unit: "CUSTOM") { clock.path.append("custom") }
                             .accessibilityLabel("Custom timer")
                             .accessibilityIdentifier("preset-custom")
                     }
-                    NavigationLink { PresetsEditorView() } label: {
+                    NavigationLink(value: "presets") {
                         Label("Edit Timers", systemImage: "slider.horizontal.3").frame(maxWidth: .infinity)
                     }.padding(.top, 4)
                 }.padding(.horizontal, 4)
             }
         }
         .navigationTitle("Timers")
-        .navigationDestination(isPresented: $showCustom) { TimerFormView(showActive: false, dismissOnStart: true) }
-        .onChange(of: clock.suggestedDuration) { _, value in if value != nil { showCustom = true } }
-        .onAppear { if clock.suggestedDuration != nil { showCustom = true } }
     }
 
     private func start(_ preset: TimerPreset) {

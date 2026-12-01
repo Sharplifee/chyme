@@ -10,6 +10,8 @@ final class ClockController: ObservableObject {
     @Published var lastSync: Date?
     @Published var tab = "timers"
     @Published var suggestedDuration: Int?
+    /// Watch only: the screens pushed on the one navigation stack.
+    @Published var path: [String] = []
 
     init() {
         let link = ChymeConnectivity.shared

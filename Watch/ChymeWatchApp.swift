@@ -7,7 +7,6 @@ struct ChymeWatchApp: App {
     @StateObject private var clock = ClockController()
     @StateObject private var engine = WatchEngine.shared
     @Environment(\.scenePhase) private var phase
-    @State private var path: [String] = []
 
     init() {
         #if DEBUG
@@ -21,7 +20,7 @@ struct ChymeWatchApp: App {
 
     var body: some Scene {
         WindowGroup {
-            NavigationStack(path: $path) {
+            NavigationStack(path: $clock.path) {
                 List {
                     NavigationLink(value: "timers") { row("Timers", "timer", detail: timerDetail).foregroundStyle(.white) }
                     NavigationLink(value: "alarms") { row("Alarms", "alarm.fill", detail: alarmDetail) }
@@ -52,7 +51,8 @@ struct ChymeWatchApp: App {
 
     private func route(_ tab: String) {
         guard tab != "home" else { return }
-        path = [tab]
+        // A timer complication carries a duration: land on the custom timer page with it set.
+        clock.path = tab == "timers" && clock.suggestedDuration != nil ? ["timers", "custom"] : [tab]
         clock.tab = "home"
     }
     private var timerDetail: String? {
@@ -73,6 +73,8 @@ struct ChymeWatchApp: App {
     @ViewBuilder private func screen(_ destination: String) -> some View {
         switch destination {
         case "alarms": AlarmsView()
+        case "custom": TimerFormView(showActive: false, dismissOnStart: true)
+        case "presets": PresetsEditorView()
         case "stopwatch": StopwatchView()
         case "settings": SettingsView()
         default: TimersView()

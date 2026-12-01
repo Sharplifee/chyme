@@ -18,6 +18,22 @@ jobs:
             -destination "platform=watchOS Simulator,id=$UDID" \
             -derivedDataPath $RUNNER_TEMP/dd -resultBundlePath $RUNNER_TEMP/watch.xcresult \
             CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "Test Case|error:|rror |\*\* TEST|Executed|failed|XCTAssert|QA-" | tail -60
+      - name: Where is the custom timer page spending its time
+        if: always()
+        run: |
+          UDID=$(xcrun simctl list devices | grep Booted | grep -oE '[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}' | head -1)
+          xcrun simctl terminate "$UDID" com.connor.chyme.watchkitapp || true
+          xcrun simctl launch "$UDID" com.connor.chyme.watchkitapp --qa-reset --qa-screen timers --qa-seconds 300
+          sleep 15
+          xcrun simctl io "$UDID" screenshot $RUNNER_TEMP/custom.png || true
+          PID=$(pgrep -f 'ChymeWatch.app/ChymeWatch' | head -1); echo "pid $PID"
+          sample "$PID" 3 -file $RUNNER_TEMP/sample.txt >/dev/null 2>&1 || true
+          sed -n '/Call graph/,/Total number/p' $RUNNER_TEMP/sample.txt | grep -m1 -A70 "Thread_.*main-thread\|com.apple.main-thread" | cut -c1-200
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: watch-custom-shot
+          path: ${{ runner.temp }}/custom.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:

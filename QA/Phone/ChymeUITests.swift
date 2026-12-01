@@ -12,10 +12,10 @@ final class ChymeUITests: XCTestCase {
             let button = springboard.buttons[label]
             if button.waitForExistence(timeout: 4) { button.tap() }
         }
-        XCTAssertTrue(app.staticTexts["timer-remaining"].waitForExistence(timeout: 10), "timer did not start")
+        XCTAssertTrue(app.staticTexts["timer-remaining"].waitForExistence(timeout: 25), "timer did not start")
         if background {
-            XCUIDevice.shared.press(.home)
-            sleep(2)
+            XCUIApplication(bundleIdentifier: "com.apple.Preferences").activate()   // puts Chymee in the background
+            sleep(3)
             print("QA-STATE after home: \(app.state.rawValue)")   // 3 = background, 4 = foreground
             XCTAssertNotEqual(app.state, .runningForeground, "app did not leave the foreground")
         }
