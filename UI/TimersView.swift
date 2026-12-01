@@ -89,6 +89,7 @@ struct TimerCard: View {
                     .font(.system(.largeTitle, design: .rounded, weight: .light))
                     .monospacedDigit().foregroundStyle(remaining == 0 && timer.endsAt != nil ? Theme.stop : (timer.isPaused ? Theme.neutral : Theme.accent))
                     .contentTransition(.numericText()).minimumScaleFactor(0.6).lineLimit(1)
+                    .accessibilityIdentifier("timer-remaining")
                 if remaining == 0 && timer.endsAt != nil { Text("Time’s up").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.stop) }
                 Text(timer.autoDismiss.isEnabled ? "Stops ringing by itself after \(timer.autoDismiss.label)" : "Rings until stopped")
                     .font(.caption2).foregroundStyle(.secondary)

@@ -1,0 +1,29 @@
+import XCTest
+
+final class ChymeUITests: XCTestCase {
+    override func setUp() { continueAfterFailure = true }
+
+    private func run(background: Bool, name: String) {
+        let app = XCUIApplication()
+        app.launchArguments = ["--qa-screen", "timers", "--qa-timer", "12", "--qa-cutoff", "3"]
+        app.launch()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for label in ["Allow", "Continue", "OK"] {
+            let button = springboard.buttons[label]
+            if button.waitForExistence(timeout: 4) { button.tap() }
+        }
+        XCTAssertTrue(app.staticTexts["timer-remaining"].waitForExistence(timeout: 10), "timer did not start")
+        if background { XCUIDevice.shared.press(.home) }
+        sleep(16)
+        let ringing = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        ringing.name = name + "-at-ring"; ringing.lifetime = .keepAlways; add(ringing)
+        sleep(14)
+        let after = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        after.name = name + "-after"; after.lifetime = .keepAlways; add(after)
+        app.activate()
+        sleep(4)   // let the event log upload
+    }
+
+    func test1_AutoStopAppOpen() { run(background: false, name: "open") }
+    func test2_AutoStopAppInBackground() { run(background: true, name: "background") }
+}

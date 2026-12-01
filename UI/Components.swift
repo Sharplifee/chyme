@@ -7,14 +7,14 @@ struct DurationPicker: View {
         Binding(get: { seconds / divisor % modulus }, set: { seconds += ($0 - seconds / divisor % modulus) * divisor })
     }
     var body: some View {
+        #if os(watchOS)
+        CrownDurationPicker(seconds: $seconds, maximumHours: maximumHours)
+        #else
         HStack(spacing: 0) {
             column("Hours", short: "hr", value: part(3600, modulus: maximumHours + 1), range: 0..<(maximumHours + 1))
             column("Minutes", short: "min", value: part(60, modulus: 60), range: 0..<60)
             column("Seconds", short: "sec", value: part(1, modulus: 60), range: 0..<60)
         }
-        #if os(watchOS)
-        .frame(height: 100)
-        #else
         .frame(height: 170)
         #endif
     }

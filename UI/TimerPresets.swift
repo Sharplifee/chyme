@@ -71,9 +71,11 @@ struct WatchTimersView: View {
                                 withAnimation { proxy.scrollTo("top", anchor: .top) }
                             }
                             .accessibilityLabel("Start \(preset.spoken) timer")
+                            .accessibilityIdentifier("preset-\(preset.seconds)")
                         }
                         PresetButton(value: "+", unit: "CUSTOM") { showCustom = true }
                             .accessibilityLabel("Custom timer")
+                            .accessibilityIdentifier("preset-custom")
                     }
                     NavigationLink { PresetsEditorView() } label: {
                         Label("Edit Timers", systemImage: "slider.horizontal.3").frame(maxWidth: .infinity)

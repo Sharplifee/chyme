@@ -133,5 +133,6 @@ final class AutoDismissWatcher: ObservableObject {
         events.append("\(Date().ISO8601Format())  \(message)")
         if events.count > 100 { events.removeFirst(events.count - 100) }
         UserDefaults.standard.set(events, forKey: "autoStop.events")
+        EventLog.action("ios.autostop", ["msg": message])   // remote evidence of every stop
     }
 }

@@ -7,6 +7,7 @@ struct ChymeWatchApp: App {
     @StateObject private var clock = ClockController()
     @StateObject private var engine = WatchEngine.shared
     @Environment(\.scenePhase) private var phase
+    @State private var path: [String] = []
 
     init() {
         EventLog.configure(url: "https://lbvaosyfikkpvcwksiph.supabase.co", apiKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxidmFvc3lmaWtrcHZjd2tzaXBoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUwMDg0MDksImV4cCI6MjA5MDU4NDQwOX0.Gh9whjmUPz4rdKYr5yo8ZHS0nSNpkQUOwdIladX6mG4", project: "chyme")   // append-only event log (public.event_log)
@@ -14,7 +15,7 @@ struct ChymeWatchApp: App {
 
     var body: some Scene {
         WindowGroup {
-            NavigationStack {
+            NavigationStack(path: $path) {
                 List {
                     NavigationLink(value: "timers") { row("Timers", "timer", detail: timerDetail).foregroundStyle(.white) }
                     NavigationLink(value: "alarms") { row("Alarms", "alarm.fill", detail: alarmDetail) }
@@ -26,18 +27,16 @@ struct ChymeWatchApp: App {
                     }
                 }.navigationTitle("Chymee")
                 .navigationDestination(for: String.self) { destination in screen(destination) }
-                .sheet(isPresented: Binding(get: { clock.tab != "home" }, set: { if !$0 { clock.tab = "home" } })) {
-                    NavigationStack {
-                        screen(clock.tab)
-                            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { clock.tab = "home" } } }
-                    }.environmentObject(clock)
-                }
             }
             // Neutral gray, not white: watchOS fills toolbar buttons with the tint and
             // draws their labels in white, so a white tint made Done and + unreadable.
             .tint(Color(white: 0.35)).environmentObject(clock)
             .overlay { if !engine.ringing.isEmpty { RingingView() } }
             .onOpenURL { clock.open($0) }
+            // A complication or link asks for a screen: push it on the one stack, so the
+            // ringing screen above always covers it (a sheet used to hide the ringing screen).
+            .onChange(of: clock.tab) { _, tab in route(tab) }
+            .onAppear { route(clock.tab) }
             .onChange(of: phase) { _, value in if value == .active { WatchEngine.shared.activated() } }
             .alert("Couldn’t Complete Change", isPresented: Binding(get: { clock.error != nil }, set: { if !$0 { clock.error = nil } })) {
                 Button("OK") { clock.error = nil }
@@ -45,6 +44,11 @@ struct ChymeWatchApp: App {
         }
     }
 
+    private func route(_ tab: String) {
+        guard tab != "home" else { return }
+        path = [tab]
+        clock.tab = "home"
+    }
     private var timerDetail: String? {
         let running = engine.timers.filter { !$0.isPaused }.count
         return engine.timers.isEmpty ? nil : (running == 0 ? "Paused" : "\(running) running")
@@ -91,7 +95,7 @@ struct RingingView: View {
                 }
                 Button { engine.stopAll() } label: {
                     Text("Stop").font(.headline).foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 44)
-                }.buttonStyle(.borderedProminent).tint(Theme.stop)
+                }.buttonStyle(.borderedProminent).tint(Theme.stop).accessibilityIdentifier("ring-stop")
             }.padding()
         }
         .accessibilityAddTraits(.isModal)

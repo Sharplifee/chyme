@@ -32,6 +32,20 @@ final class ClockController: ObservableObject {
            ["timers", "alarms", "stopwatch", "settings"].contains(arguments[index + 1]) {
             tab = arguments[index + 1]
         }
+        // Test hooks (debug builds only): open the custom timer page with a duration,
+        // or start a timer with a given stop-ringing time, with no taps.
+        func number(_ flag: String) -> Double? {
+            arguments.firstIndex(of: flag).flatMap { arguments.indices.contains($0 + 1) ? Double(arguments[$0 + 1]) : nil }
+        }
+        if let seconds = number("--qa-seconds") { tab = "timers"; suggestedDuration = Int(seconds) }
+        if let duration = number("--qa-timer") {
+            let cutoff = Int(number("--qa-cutoff") ?? 3)
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(1))
+                await self?.send(ClockCommand(action: "startTimer",
+                    timer: ChymeTimer(label: "QA", duration: duration, autoDismiss: AutoDismiss(seconds: cutoff))))
+            }
+        }
         #endif
     }
     private func accept(_ value: ClockSnapshot) {

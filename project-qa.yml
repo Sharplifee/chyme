@@ -1,0 +1,44 @@
+# Used only by the simulator test workflow. The shipping project is project.yml.
+include:
+  - project.yml
+name: ChymeQA
+targets:
+  ChymeWatchUITests:
+    type: bundle.ui-testing
+    platform: watchOS
+    sources: [QA/Watch]
+    dependencies:
+      - target: ChymeWatch
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.connor.chyme.watchuitests
+        TEST_TARGET_NAME: ChymeWatch
+        SWIFT_VERSION: "5.0"
+  ChymeUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [QA/Phone]
+    dependencies:
+      - target: Chyme
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.connor.chyme.uitests
+        TEST_TARGET_NAME: Chyme
+        SWIFT_VERSION: "5.0"
+schemes:
+  ChymeWatchQA:
+    build:
+      targets:
+        ChymeWatch: all
+        ChymeWatchUITests: [test]
+    test:
+      targets: [ChymeWatchUITests]
+  ChymeQA:
+    build:
+      targets:
+        Chyme: all
+        ChymeUITests: [test]
+    test:
+      targets: [ChymeUITests]
