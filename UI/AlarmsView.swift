@@ -11,7 +11,7 @@ struct AlarmsView: View {
                     Image(systemName: "alarm").font(.largeTitle).foregroundStyle(.white)
                     Text("No Alarms").font(.headline)
                     Text("Add an alarm for your next morning or moment.").font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                    Button("Add Alarm", systemImage: "plus") { add() }.buttonStyle(.borderedProminent)
+                    Button("Add Alarm", systemImage: "plus") { add() }.buttonStyle(.borderedProminent).tint(Theme.accent).foregroundStyle(.black)
                 }.frame(maxWidth: .infinity).padding(.vertical, 24).listRowBackground(Color.clear)
             }
             ForEach(clock.snapshot.alarms) { alarm in
@@ -25,7 +25,7 @@ struct AlarmsView: View {
                                 .font(.system(.largeTitle, design: .rounded, weight: .light))
                                 #endif
                                 .monospacedDigit().foregroundStyle(alarm.isEnabled ? .primary : .secondary)
-                            Text(alarm.label).font(.subheadline).foregroundStyle(.primary)
+                            Text(alarm.label).font(.subheadline).foregroundStyle(alarm.isEnabled ? .primary : .secondary)
                             Text(ClockText.repeatLabel(alarm.repeatDays) + " · stops after " + alarm.autoDismiss.label + (alarm.isLinked ? " · both devices" : ""))
                                 .font(.caption).foregroundStyle(.secondary)
                         }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
@@ -33,7 +33,7 @@ struct AlarmsView: View {
                     Toggle("Enable \(alarm.label)", isOn: Binding(get: { alarm.isEnabled }, set: { value in
                         var changed = alarm; changed.isEnabled = value
                         Task { await clock.send(ClockCommand(action: "saveAlarm", alarm: changed)) }
-                    })).labelsHidden().disabled(clock.busy)
+                    })).labelsHidden().tint(Theme.on).disabled(clock.busy)
                 }
                 .padding(.vertical, 8)
                 .swipeActions { Button("Delete", role: .destructive) { deleting = alarm } }
@@ -84,13 +84,13 @@ struct AlarmEditor: View {
                 NavigationLink { SoundPickerView(selection: $alarm.soundName) } label: {
                     LabeledContent("Sound", value: ChymeSound.resolved(alarm.soundName))
                 }
-                Toggle("Snooze", isOn: $alarm.snoozeEnabled)
+                Toggle("Snooze", isOn: $alarm.snoozeEnabled).tint(Theme.on)
                 NavigationLink { AutoDismissPickerView(selection: $alarm.autoDismiss) } label: {
                     LabeledContent("Stop Ringing After", value: alarm.autoDismiss.label)
                 }
             }
             Section {
-                Toggle("Also on \(DeviceText.other)", isOn: Binding(get: { alarm.isLinked }, set: { alarm.linked = $0 ? true : nil }))
+                Toggle("Also on \(DeviceText.other)", isOn: Binding(get: { alarm.isLinked }, set: { alarm.linked = $0 ? true : nil })).tint(Theme.on)
             } footer: {
                 Text(alarm.isLinked ? "Kept the same on both devices. Editing, switching off or deleting it on one does the same on the other."
                                     : "Lives on \(DeviceText.this.lowercased()) only. The \(DeviceText.other) is not involved.")

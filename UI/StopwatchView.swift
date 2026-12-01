@@ -90,7 +90,7 @@ struct StopwatchView: View {
     }
     private var alertSettings: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Toggle("Alert at a Time", isOn: $alertEnabled)
+            Toggle("Alert at a Time", isOn: $alertEnabled).tint(Theme.on)
             if alertEnabled {
                 DurationPicker(seconds: $alertSeconds)
                 NavigationLink { SoundPickerView(selection: $alertSound) } label: { LabeledContent("Sound", value: alertSound) }

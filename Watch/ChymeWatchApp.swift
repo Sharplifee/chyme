@@ -88,8 +88,8 @@ struct RingingView: View {
                     }
                 }
                 Button { engine.stopAll() } label: {
-                    Text("Stop").font(.headline).foregroundStyle(.black).frame(maxWidth: .infinity, minHeight: 44)
-                }.buttonStyle(.borderedProminent).tint(.white)
+                    Text("Stop").font(.headline).foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 44)
+                }.buttonStyle(.borderedProminent).tint(Theme.stop)
             }.padding()
         }
         .accessibilityAddTraits(.isModal)

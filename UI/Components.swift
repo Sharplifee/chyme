@@ -84,7 +84,7 @@ struct AutoDismissPickerView: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Stop Automatically", isOn: enabled)
+                Toggle("Stop Automatically", isOn: enabled).tint(Theme.on)
                 if selection.isEnabled {
                     DurationPicker(seconds: $customSeconds, maximumHours: 99)
                     Text("Stop after " + AutoDismiss(seconds: max(1, customSeconds)).label)

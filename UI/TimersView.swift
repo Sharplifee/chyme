@@ -34,7 +34,7 @@ struct TimerFormView: View {
                 TextField("Label", text: $label)
                 NavigationLink { SoundPickerView(selection: $sound) } label: { LabeledContent("Sound", value: sound) }
                 NavigationLink { AutoDismissPickerView(selection: $autoDismiss) } label: { LabeledContent("Stop Ringing After", value: autoDismiss.label) }
-                Toggle("Also on \(DeviceText.other)", isOn: $linked)
+                Toggle("Also on \(DeviceText.other)", isOn: $linked).tint(Theme.on)
                 ClockAction(title: clock.busy ? "Starting…" : "Start Timer", symbol: "play.fill", color: .green) {
                     let name = label.trimmingCharacters(in: .whitespacesAndNewlines)
                     // Runs on this device by itself. "Also on …" starts a linked copy on the other one.
@@ -83,25 +83,25 @@ struct TimerCard: View {
                     Text(timer.label).font(.headline)
                     if timer.isLinked { Image(systemName: "link").font(.caption).foregroundStyle(.secondary).accessibilityLabel("On both devices") }
                     Spacer()
-                    if timer.isPaused { Text("Paused").font(.caption).foregroundStyle(.secondary) }
+                    if timer.isPaused { Text("Paused").font(.caption.weight(.semibold)).foregroundStyle(.yellow) }
                 }
                 Text(timer.endsAt == nil && !timer.isPaused ? "Refresh Timer" : ClockText.duration(remaining))
                     .font(.system(.largeTitle, design: .rounded, weight: .light))
-                    .monospacedDigit().foregroundStyle(.white)
+                    .monospacedDigit().foregroundStyle(remaining == 0 && timer.endsAt != nil ? Theme.stop : (timer.isPaused ? Theme.neutral : Theme.accent))
                     .contentTransition(.numericText()).minimumScaleFactor(0.6).lineLimit(1)
-                if remaining == 0 && timer.endsAt != nil { Text("Time’s up").font(.subheadline) }
+                if remaining == 0 && timer.endsAt != nil { Text("Time’s up").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.stop) }
                 Text(timer.autoDismiss.isEnabled ? "Stops ringing by itself after \(timer.autoDismiss.label)" : "Rings until stopped")
                     .font(.caption2).foregroundStyle(.secondary)
                 HStack {
                     if remaining > 0 {
                         Button(timer.isPaused ? "Resume" : "Pause", systemImage: timer.isPaused ? "play.fill" : "pause.fill") {
                             Task { await clock.send(ClockCommand(action: timer.isPaused ? "resumeTimer" : "pauseTimer", id: timer.id)) }
-                        }.buttonStyle(.bordered).tint(.white)
+                        }.buttonStyle(.bordered).tint(timer.isPaused ? Theme.on : Theme.accent)
                     }
                     Spacer()
                     Button(remaining == 0 ? "Stop" : "Cancel", systemImage: "xmark") {
                         Task { await clock.send(ClockCommand(action: "cancelTimer", id: timer.id)) }
-                    }.buttonStyle(.bordered).tint(.secondary)
+                    }.buttonStyle(.bordered).tint(remaining == 0 ? Theme.stop : Theme.neutral)
                 }.disabled(clock.busy)
             }.padding(.vertical, 8)
         }

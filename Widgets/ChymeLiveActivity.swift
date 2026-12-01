@@ -49,21 +49,21 @@ struct ClockActivityControls: View {
         HStack {
             switch state.mode {
             case .countdown:
-                Button(intent: ChymePauseIntent(alarmID: id)) { Image(systemName: "pause.fill") }
+                Button(intent: ChymePauseIntent(alarmID: id)) { Image(systemName: "pause.fill") }.tint(.white)
                     .accessibilityLabel("Pause")
                 Button(intent: ChymeCancelIntent(alarmID: id)) { Image(systemName: "xmark") }
                     .accessibilityLabel("Cancel timer")
             case .paused:
-                Button(intent: ChymeResumeIntent(alarmID: id)) { Image(systemName: "play.fill") }
+                Button(intent: ChymeResumeIntent(alarmID: id)) { Image(systemName: "play.fill") }.tint(.green)
                     .accessibilityLabel("Resume")
                 Button(intent: ChymeCancelIntent(alarmID: id)) { Image(systemName: "xmark") }
                     .accessibilityLabel("Cancel timer")
             case .alert:
-                Button(intent: ChymeStopIntent(alarmID: id)) { Image(systemName: "stop.fill") }
+                Button(intent: ChymeStopIntent(alarmID: id)) { Image(systemName: "stop.fill") }.tint(.red)
                     .accessibilityLabel("Stop")
             @unknown default: EmptyView()
             }
-        }.buttonStyle(.bordered).tint(.white)
+        }.buttonStyle(.bordered).tint(.gray)
     }
 }
 struct ClockActivityTime: View {
