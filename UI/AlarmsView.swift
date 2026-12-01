@@ -93,7 +93,7 @@ struct AlarmEditor: View {
                 Toggle("Also on \(DeviceText.other)", isOn: Binding(get: { alarm.isLinked }, set: { alarm.linked = $0 ? true : nil })).tint(Theme.on)
             } footer: {
                 Text(alarm.isLinked ? "Kept the same on both devices. Editing, switching off or deleting it on one does the same on the other."
-                                    : "Lives on \(DeviceText.this.lowercased()) only. The \(DeviceText.other) is not involved.")
+                                    : "Lives on \(DeviceText.here) only. The \(DeviceText.other) is not involved.")
             }
         }
         .navigationTitle("Edit Alarm")

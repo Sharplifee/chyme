@@ -85,7 +85,8 @@ final class WatchEngine: NSObject, ObservableObject {
         started = true
         load()
         UNUserNotificationCenter.current().delegate = Self.presenter
-        Self.askPermission()
+        // Screenshot runs pass --qa-screen; the permission sheet would cover the screen.
+        if !ProcessInfo.processInfo.arguments.contains("--qa-screen") { Self.askPermission() }
         check()
         reschedule()
         publishState()

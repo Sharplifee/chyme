@@ -47,7 +47,7 @@ struct TimerFormView: View {
                 Text("New Timer")
             } footer: {
                 Text(linked ? "Starts on both devices. Pausing or cancelling on one does the same on the other."
-                            : "Runs on \(DeviceText.this.lowercased()) only. The \(DeviceText.other) is not involved.")
+                            : "Runs on \(DeviceText.here) only. The \(DeviceText.other) is not involved.")
             }
             Section("Quick Set") {
                 #if os(watchOS)

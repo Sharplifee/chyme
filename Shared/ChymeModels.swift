@@ -207,9 +207,11 @@ public struct ClockCommand: Codable, Sendable {
 public enum DeviceText {
     #if os(watchOS)
     public static let this = "This Watch"
+    public static let here = "this watch"
     public static let other = "iPhone"
     #else
     public static let this = "This iPhone"
+    public static let here = "this iPhone"
     public static let other = "Apple Watch"
     #endif
 }

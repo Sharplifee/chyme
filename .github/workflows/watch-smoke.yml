@@ -46,8 +46,9 @@ jobs:
           sleep 40
           mkdir -p $RUNNER_TEMP/shots
           xcrun simctl io "$UDID" screenshot $RUNNER_TEMP/shots/watch-1-home.png || true
-          for page in timers alarms stopwatch settings; do
-            xcrun simctl openurl "$UDID" "chymee://$page" || true; sleep 6
+          for page in home timers alarms stopwatch settings; do
+            xcrun simctl terminate "$UDID" com.connor.chyme.watchkitapp || true
+            xcrun simctl launch "$UDID" com.connor.chyme.watchkitapp --qa-screen $page || true; sleep 8
             xcrun simctl io "$UDID" screenshot $RUNNER_TEMP/shots/watch-2-$page.png || true
           done
           echo "--- watch log ---"; cat $RUNNER_TEMP/watch.log || true
@@ -70,7 +71,8 @@ jobs:
           mkdir -p $RUNNER_TEMP/shots
           xcrun simctl io "$IUDID" screenshot $RUNNER_TEMP/shots/ios-1-launch.png || true
           for page in timers alarms stopwatch settings; do
-            xcrun simctl openurl "$IUDID" "chymee://$page" || true; sleep 5
+            xcrun simctl terminate "$IUDID" com.connor.chyme || true
+            xcrun simctl launch "$IUDID" com.connor.chyme --qa-screen $page || true; sleep 7
             xcrun simctl io "$IUDID" screenshot $RUNNER_TEMP/shots/ios-2-$page.png || true
           done
           echo "--- ios log ---"; cat $RUNNER_TEMP/ios.log || true
