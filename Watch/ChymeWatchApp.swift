@@ -33,7 +33,9 @@ struct ChymeWatchApp: App {
                     }.environmentObject(clock)
                 }
             }
-            .tint(.white).environmentObject(clock)
+            // Neutral gray, not white: watchOS fills toolbar buttons with the tint and
+            // draws their labels in white, so a white tint made Done and + unreadable.
+            .tint(Color(white: 0.35)).environmentObject(clock)
             .overlay { if !engine.ringing.isEmpty { RingingView() } }
             .onOpenURL { clock.open($0) }
             .onChange(of: phase) { _, value in if value == .active { WatchEngine.shared.activated() } }
