@@ -31,12 +31,13 @@ struct DurationPicker: View {
 struct ClockAction: View {
     let title: String
     let symbol: String
-    var color: Color = .orange
+    var color: Color = .white
     let action: () -> Void
     var body: some View {
         Button(action: action) {
             Label(title, systemImage: symbol)
                 .font(.headline)
+                .foregroundStyle(color == .white ? Color.black : Color.white)
                 .frame(maxWidth: .infinity, minHeight: 44)
         }
         .buttonStyle(.borderedProminent).tint(color)
@@ -58,7 +59,7 @@ struct RepeatPicker: View {
                         HStack {
                             Text(Calendar.current.weekdaySymbols[day - 1]).foregroundStyle(.primary)
                             Spacer()
-                            if days.contains(day) { Image(systemName: "checkmark").foregroundStyle(.orange) }
+                            if days.contains(day) { Image(systemName: "checkmark").foregroundStyle(.white) }
                         }
                     }.accessibilityValue(days.contains(day) ? "Selected" : "Not selected")
                 }
@@ -83,7 +84,7 @@ struct AutoDismissPickerView: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Stop Automatically", isOn: enabled).tint(.orange)
+                Toggle("Stop Automatically", isOn: enabled)
                 if selection.isEnabled {
                     DurationPicker(seconds: $customSeconds, maximumHours: 99)
                     Text("Stop after " + AutoDismiss(seconds: max(1, customSeconds)).label)

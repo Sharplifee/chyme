@@ -15,7 +15,7 @@ struct ChymeApp: App {
                 NavigationStack { StopwatchView() }.tabItem { Label("Stopwatch", systemImage: "stopwatch.fill") }.tag("stopwatch")
                 NavigationStack { SettingsView() }.tabItem { Label("Settings", systemImage: "gearshape") }.tag("settings")
             }
-            .tint(.orange).environmentObject(clock)
+            .tint(.white).preferredColorScheme(.dark).environmentObject(clock)
             .onOpenURL { clock.open($0) }
             .task { await clock.refresh(quiet: true) }
             .onChange(of: phase) { _, value in if value == .active { Task { await clock.refresh(quiet: true) } } }

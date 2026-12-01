@@ -34,7 +34,7 @@ struct TimerFormView: View {
                 TextField("Label", text: $label)
                 NavigationLink { SoundPickerView(selection: $sound) } label: { LabeledContent("Sound", value: sound) }
                 NavigationLink { AutoDismissPickerView(selection: $autoDismiss) } label: { LabeledContent("Stop Ringing After", value: autoDismiss.label) }
-                Toggle("Also on \(DeviceText.other)", isOn: $linked).tint(.orange)
+                Toggle("Also on \(DeviceText.other)", isOn: $linked)
                 ClockAction(title: clock.busy ? "Starting…" : "Start Timer", symbol: "play.fill", color: .green) {
                     let name = label.trimmingCharacters(in: .whitespacesAndNewlines)
                     // Runs on this device by itself. "Also on …" starts a linked copy on the other one.
@@ -87,7 +87,7 @@ struct TimerCard: View {
                 }
                 Text(timer.endsAt == nil && !timer.isPaused ? "Refresh Timer" : ClockText.duration(remaining))
                     .font(.system(.largeTitle, design: .rounded, weight: .light))
-                    .monospacedDigit().foregroundStyle(.orange)
+                    .monospacedDigit().foregroundStyle(.white)
                     .contentTransition(.numericText()).minimumScaleFactor(0.6).lineLimit(1)
                 if remaining == 0 && timer.endsAt != nil { Text("Time’s up").font(.subheadline) }
                 Text(timer.autoDismiss.isEnabled ? "Stops ringing by itself after \(timer.autoDismiss.label)" : "Rings until stopped")
@@ -96,7 +96,7 @@ struct TimerCard: View {
                     if remaining > 0 {
                         Button(timer.isPaused ? "Resume" : "Pause", systemImage: timer.isPaused ? "play.fill" : "pause.fill") {
                             Task { await clock.send(ClockCommand(action: timer.isPaused ? "resumeTimer" : "pauseTimer", id: timer.id)) }
-                        }.buttonStyle(.bordered).tint(.orange)
+                        }.buttonStyle(.bordered).tint(.white)
                     }
                     Spacer()
                     Button(remaining == 0 ? "Stop" : "Cancel", systemImage: "xmark") {

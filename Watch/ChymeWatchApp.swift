@@ -16,7 +16,7 @@ struct ChymeWatchApp: App {
         WindowGroup {
             NavigationStack {
                 List {
-                    NavigationLink(value: "timers") { row("Timers", "timer", detail: timerDetail).foregroundStyle(.orange) }
+                    NavigationLink(value: "timers") { row("Timers", "timer", detail: timerDetail).foregroundStyle(.white) }
                     NavigationLink(value: "alarms") { row("Alarms", "alarm.fill", detail: alarmDetail) }
                     NavigationLink(value: "stopwatch") { row("Stopwatch", "stopwatch.fill", detail: nil) }
                     NavigationLink(value: "settings") { row("Settings", "gearshape", detail: nil) }
@@ -33,7 +33,7 @@ struct ChymeWatchApp: App {
                     }.environmentObject(clock)
                 }
             }
-            .tint(.orange).environmentObject(clock)
+            .tint(.white).environmentObject(clock)
             .overlay { if !engine.ringing.isEmpty { RingingView() } }
             .onOpenURL { clock.open($0) }
             .onChange(of: phase) { _, value in if value == .active { WatchEngine.shared.activated() } }
@@ -77,7 +77,7 @@ struct RingingView: View {
         ZStack {
             Color.black.ignoresSafeArea()
             VStack(spacing: 8) {
-                Image(systemName: "bell.and.waves.left.and.right.fill").font(.title2).foregroundStyle(.orange)
+                Image(systemName: "bell.and.waves.left.and.right.fill").font(.title2).foregroundStyle(.white)
                 Text(rings.map(\.label).joined(separator: ", ")).font(.headline).lineLimit(2).multilineTextAlignment(.center)
                 if let first = rings.first {
                     if first.untilStopped {
@@ -88,8 +88,8 @@ struct RingingView: View {
                     }
                 }
                 Button { engine.stopAll() } label: {
-                    Text("Stop").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
-                }.buttonStyle(.borderedProminent).tint(.orange)
+                    Text("Stop").font(.headline).foregroundStyle(.black).frame(maxWidth: .infinity, minHeight: 44)
+                }.buttonStyle(.borderedProminent).tint(.white)
             }.padding()
         }
         .accessibilityAddTraits(.isModal)

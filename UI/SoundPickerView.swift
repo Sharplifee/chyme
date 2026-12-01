@@ -24,7 +24,7 @@ struct SoundPickerView: View {
                         HStack {
                             Text(sound.name).foregroundStyle(.primary); Spacer()
                             if ChymeSound.resolved(selection) == sound.name {
-                                Image(systemName: "checkmark").foregroundStyle(.orange)
+                                Image(systemName: "checkmark").foregroundStyle(.white)
                             }
                         }
                     }.accessibilityValue(ChymeSound.resolved(selection) == sound.name ? "Selected" : "Not selected")

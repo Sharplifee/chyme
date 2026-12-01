@@ -8,7 +8,7 @@ struct ChymeAlarmLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: AlarmAttributes<ChymeMetadata>.self) { context in
             HStack(spacing: 16) {
-                Image(systemName: "timer").font(.title).foregroundStyle(.orange)
+                Image(systemName: "timer").font(.title).foregroundStyle(.white)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(context.attributes.presentation.alert.title).font(.headline)
                     ClockActivityTime(state: context.state).font(.system(.title, design: .rounded)).monospacedDigit()
@@ -20,7 +20,7 @@ struct ChymeAlarmLiveActivity: Widget {
             }.padding().activityBackgroundTint(.black).activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
             DynamicIsland {
-                DynamicIslandExpandedRegion(.leading) { Image(systemName: "timer").foregroundStyle(.orange) }
+                DynamicIslandExpandedRegion(.leading) { Image(systemName: "timer").foregroundStyle(.white) }
                 DynamicIslandExpandedRegion(.trailing) { ClockActivityTime(state: context.state).monospacedDigit() }
                 DynamicIslandExpandedRegion(.bottom) {
                     HStack {
@@ -32,13 +32,13 @@ struct ChymeAlarmLiveActivity: Widget {
                     }
                 }
             } compactLeading: {
-                Image(systemName: "timer").foregroundStyle(.orange)
+                Image(systemName: "timer").foregroundStyle(.white)
             } compactTrailing: {
                 ClockActivityTime(state: context.state).monospacedDigit().frame(maxWidth: 70)
             } minimal: {
-                Image(systemName: "timer").foregroundStyle(.orange)
+                Image(systemName: "timer").foregroundStyle(.white)
             }
-            .keylineTint(.orange).widgetURL(URL(string: "chymee://timers"))
+            .keylineTint(.white).widgetURL(URL(string: "chymee://timers"))
         }
     }
 }
@@ -63,7 +63,7 @@ struct ClockActivityControls: View {
                     .accessibilityLabel("Stop")
             @unknown default: EmptyView()
             }
-        }.buttonStyle(.bordered).tint(.orange)
+        }.buttonStyle(.bordered).tint(.white)
     }
 }
 struct ClockActivityTime: View {

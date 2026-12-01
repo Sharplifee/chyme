@@ -8,7 +8,7 @@ struct AlarmsView: View {
         List {
             if clock.snapshot.alarms.isEmpty {
                 VStack(spacing: 12) {
-                    Image(systemName: "alarm").font(.largeTitle).foregroundStyle(.orange)
+                    Image(systemName: "alarm").font(.largeTitle).foregroundStyle(.white)
                     Text("No Alarms").font(.headline)
                     Text("Add an alarm for your next morning or moment.").font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     Button("Add Alarm", systemImage: "plus") { add() }.buttonStyle(.borderedProminent)
@@ -33,7 +33,7 @@ struct AlarmsView: View {
                     Toggle("Enable \(alarm.label)", isOn: Binding(get: { alarm.isEnabled }, set: { value in
                         var changed = alarm; changed.isEnabled = value
                         Task { await clock.send(ClockCommand(action: "saveAlarm", alarm: changed)) }
-                    })).labelsHidden().tint(.orange).disabled(clock.busy)
+                    })).labelsHidden().disabled(clock.busy)
                 }
                 .padding(.vertical, 8)
                 .swipeActions { Button("Delete", role: .destructive) { deleting = alarm } }
@@ -84,13 +84,13 @@ struct AlarmEditor: View {
                 NavigationLink { SoundPickerView(selection: $alarm.soundName) } label: {
                     LabeledContent("Sound", value: ChymeSound.resolved(alarm.soundName))
                 }
-                Toggle("Snooze", isOn: $alarm.snoozeEnabled).tint(.orange)
+                Toggle("Snooze", isOn: $alarm.snoozeEnabled)
                 NavigationLink { AutoDismissPickerView(selection: $alarm.autoDismiss) } label: {
                     LabeledContent("Stop Ringing After", value: alarm.autoDismiss.label)
                 }
             }
             Section {
-                Toggle("Also on \(DeviceText.other)", isOn: Binding(get: { alarm.isLinked }, set: { alarm.linked = $0 ? true : nil })).tint(.orange)
+                Toggle("Also on \(DeviceText.other)", isOn: Binding(get: { alarm.isLinked }, set: { alarm.linked = $0 ? true : nil }))
             } footer: {
                 Text(alarm.isLinked ? "Kept the same on both devices. Editing, switching off or deleting it on one does the same on the other."
                                     : "Lives on \(DeviceText.this.lowercased()) only. The \(DeviceText.other) is not involved.")

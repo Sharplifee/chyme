@@ -104,7 +104,7 @@ enum AlarmKitBridge {
         return AlarmAttributes(
             presentation: AlarmPresentation(alert: alert, countdown: countdown, paused: paused),
             metadata: ChymeMetadata(id: id),
-            tintColor: Color.orange
+            tintColor: Color.white
         )
     }
 
