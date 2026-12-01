@@ -42,7 +42,7 @@ jobs:
           sleep 25
           APP=$(find $RUNNER_TEMP/dd/Build/Products -name 'ChymeWatch.app' -maxdepth 3 | head -1)
           xcrun simctl install "$UDID" "$APP"
-          xcrun simctl launch --console-pty "$UDID" com.connor.chyme.watchkitapp > $RUNNER_TEMP/watch.log 2>&1 &
+          xcrun simctl launch --console-pty "$UDID" com.connor.chyme.watchkitapp --qa-screen home > $RUNNER_TEMP/watch.log 2>&1 &
           sleep 40
           mkdir -p $RUNNER_TEMP/shots
           xcrun simctl io "$UDID" screenshot $RUNNER_TEMP/shots/watch-1-home.png || true
