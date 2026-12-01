@@ -104,11 +104,11 @@ struct PresetButton: View {
         Button(action: action) {
             ZStack {
                 Circle().fill(Color(white: 0.16))
-                Circle().strokeBorder(Color.orange, lineWidth: 3).padding(3)
+                Circle().strokeBorder(Color.white, lineWidth: 3).padding(3)
                 VStack(spacing: -3) {
                     Text(value).font(.system(size: 32, weight: .medium, design: .rounded))
                         .minimumScaleFactor(0.5).lineLimit(1)
-                    Text(unit).font(.system(size: 12, weight: .semibold)).foregroundStyle(.orange)
+                    Text(unit).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
                 }.padding(.horizontal, 12)
             }
             .aspectRatio(1, contentMode: .fit)
