@@ -380,7 +380,7 @@ final class WatchEngine: NSObject, ObservableObject {
 
     private func syncSession() {
         if let live = session, live.state == .running { return }
-        guard WKApplication.shared().applicationState == .active, sessionFailures < 3 else { return }
+        guard WKApplication.shared().applicationState == .active, sessionFailures < 2 else { return }
         let now = Date()
         let limit = now.addingTimeInterval(36 * 3600 - 120)
         let next = upcoming.filter { $0.date > now && $0.date < limit && ringing[$0.id] == nil }
@@ -438,7 +438,13 @@ final class WatchEngine: NSObject, ObservableObject {
         let wasRinging = sessionNotifying
         session = nil
         sessionNotifying = false
-        if error != nil { sessionFailures += 1 }
+        if error != nil {
+            // watchOS refused the session. Forget it so this item's backup notification
+            // goes out on time instead of two seconds late, and try once more at most.
+            sessionFailures += 1
+            sessionItem = nil
+            sessionTarget = nil
+        }
         if wasRinging && !ringing.isEmpty {
             // The wearer tapped Stop on the system alarm alert.
             for id in Array(ringing.keys) { endRing(id, reason: "dismissed", byUser: true) }
@@ -591,7 +597,7 @@ extension WatchEngine: WKExtendedRuntimeSessionDelegate {
                                             error: Error?) {
         let ended = ObjectIdentifier(extendedRuntimeSession)
         let code = reason.rawValue
-        let message = error?.localizedDescription
+        let message = (error as NSError?).map { "\($0.domain) \($0.code): \($0.localizedDescription)" }
         Task { @MainActor in WatchEngine.shared.sessionEnded(ended, reason: code, error: message) }
     }
 }

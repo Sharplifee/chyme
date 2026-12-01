@@ -91,6 +91,7 @@ struct WatchTimersView: View {
 
     private func start(_ preset: TimerPreset) {
         WKInterfaceDevice.current().play(.start)
+        EventLog.action("tap.preset", ["seconds": preset.seconds])
         let timer = ChymeTimer(label: "Timer", duration: Double(max(1, preset.seconds)),
                                autoDismiss: preset.cutoff ?? ChymeStore().defaultAutoDismiss,
                                soundName: ChymeSound.default.name)

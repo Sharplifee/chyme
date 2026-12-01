@@ -111,7 +111,7 @@ final class AutoDismissWatcher: ObservableObject {
                     }
                     try AlarmManager.shared.stop(id: id)
                     deadlines[id.uuidString] = nil; persist()
-                    record("System accepted stop: \(id); lateness \(max(0, Date().timeIntervalSince(deadline)))s")
+                    record("System accepted stop: \(id); lateness \(max(0, Date().timeIntervalSince(deadline)))s; app state \(UIApplication.shared.applicationState.rawValue)")
                     return
                 } catch {
                     record("Stop attempt \(attempt) failed for \(id): \(error.localizedDescription)")

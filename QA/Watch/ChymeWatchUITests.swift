@@ -7,7 +7,7 @@ final class ChymeWatchUITests: XCTestCase {
 
     private func launch(_ arguments: [String]) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = arguments
+        app.launchArguments = ["--qa-reset"] + arguments
         app.launch()
         return app
     }
@@ -29,20 +29,25 @@ final class ChymeWatchUITests: XCTestCase {
 
     func test2_CrownTurnsEveryField() {
         let app = launch(["--qa-screen", "timers", "--qa-seconds", "300"])
+        func cell(_ index: Int) -> XCUIElement { app.descendants(matching: .any)["crown-\(index)"] }
+        func values() -> [String] { (0..<3).map { (cell($0).value as? String) ?? "?" } }
+        if !cell(1).waitForExistence(timeout: 30) { print("QA-DUMP " + app.debugDescription.replacingOccurrences(of: "\n", with: " | ").prefix(6000)) }
+        XCTAssertTrue(cell(1).exists, "custom timer page did not open")
+        shot("crown-before")
         for index in [2, 0, 1, 2, 0, 1] {
-            let cell = app.descendants(matching: .any)["crown-\(index)"]
-            XCTAssertTrue(cell.waitForExistence(timeout: 30), "field \(index) missing")
-            cell.tap()
-            let before = cell.value as? String
+            let before = values()
+            cell(index).tap()
             XCUIDevice.shared.rotateDigitalCrown(delta: 0.5)
             sleep(1)
-            if (cell.value as? String) == before {
-                XCUIDevice.shared.rotateDigitalCrown(delta: -1.0)
-                sleep(1)
+            if values() == before { XCUIDevice.shared.rotateDigitalCrown(delta: -1.0); sleep(1) }
+            let after = values()
+            print("QA-CROWN field \(index): \(before) -> \(after)")
+            XCTAssertNotEqual(after[index], before[index], "Crown did not move field \(index): \(before) -> \(after)")
+            for other in 0..<3 where other != index {
+                XCTAssertEqual(after[other], before[other], "turning field \(index) changed field \(other): \(before) -> \(after)")
             }
-            XCTAssertNotEqual(cell.value as? String, before, "Crown did not move field \(index) (stuck)")
         }
-        shot("crown")
+        shot("crown-after")
     }
 
     func test3_RingsThenStopsByItselfOnScreen() {

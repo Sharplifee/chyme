@@ -27,6 +27,7 @@ struct CrownDurationPicker: View {
         seconds += (clamped - value(index)) * Self.divisors[index]
     }
     private func select(_ index: Int) {
+        if field != index { EventLog.action("tap.crown_field", ["field": Self.names[index]]) }
         field = index
         crown = Double(value(index))
         crownFocused = true

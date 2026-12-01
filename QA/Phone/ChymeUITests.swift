@@ -5,7 +5,7 @@ final class ChymeUITests: XCTestCase {
 
     private func run(background: Bool, name: String) {
         let app = XCUIApplication()
-        app.launchArguments = ["--qa-screen", "timers", "--qa-timer", "12", "--qa-cutoff", "3"]
+        app.launchArguments = ["--qa-reset", "--qa-screen", "timers", "--qa-timer", "12", "--qa-cutoff", "3"]
         app.launch()
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         for label in ["Allow", "Continue", "OK"] {
@@ -13,7 +13,12 @@ final class ChymeUITests: XCTestCase {
             if button.waitForExistence(timeout: 4) { button.tap() }
         }
         XCTAssertTrue(app.staticTexts["timer-remaining"].waitForExistence(timeout: 10), "timer did not start")
-        if background { XCUIDevice.shared.press(.home) }
+        if background {
+            XCUIDevice.shared.press(.home)
+            sleep(2)
+            print("QA-STATE after home: \(app.state.rawValue)")   // 3 = background, 4 = foreground
+            XCTAssertNotEqual(app.state, .runningForeground, "app did not leave the foreground")
+        }
         sleep(16)
         let ringing = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         ringing.name = name + "-at-ring"; ringing.lifetime = .keepAlways; add(ringing)
