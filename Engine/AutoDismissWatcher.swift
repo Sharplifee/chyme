@@ -78,7 +78,7 @@ final class AutoDismissWatcher: ObservableObject {
                 deadline = start.addingTimeInterval(Double(policy.seconds))
                 deadlines[id.uuidString] = deadline
                 persist()
-                record("Alert \(id): stop after \(policy.seconds)s (sound \(plan.sound.seconds)s, vibration \(plan.vibration.seconds)s); deadline \(deadline.ISO8601Format()); app state \(UIApplication.shared.applicationState.rawValue)")
+                record("Alert \(id): seen \(Int(now.timeIntervalSince(start)))s after it began; stop after \(policy.seconds)s (sound \(plan.sound.seconds)s, vibration \(plan.vibration.seconds)s); deadline \(deadline.ISO8601Format()); app state \(UIApplication.shared.applicationState.rawValue)")
             }
             plans[id] = (plan, deadline.addingTimeInterval(-Double(policy.seconds)))
             stoppers[id] = Task { await stop(id, at: deadline) }

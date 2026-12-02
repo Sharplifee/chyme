@@ -26,6 +26,7 @@ final class KeepAlive {
     private var bridge: UIBackgroundTaskIdentifier = .invalid
     private var observers: [NSObjectProtocol] = []
     private var retry: Task<Void, Never>?
+    private var watchdog: Task<Void, Never>?
     private var loggedFailure = false
 
     func update(needed: Bool) {
@@ -58,6 +59,7 @@ final class KeepAlive {
             running = true
             loggedFailure = false
             AutoDismissWatcher.shared.record("Keep-alive on (silent background audio)")
+            startWatchdog()
         } catch {
             // Logged once per outage; retries happen every half second.
             if !loggedFailure {
@@ -67,7 +69,34 @@ final class KeepAlive {
         }
     }
 
+    /// While the keep-alive is wanted: put it back the moment the audio engine
+    /// is found stopped (a route change such as headphones or CarPlay stops it
+    /// silently), and leave a heartbeat in the event log every 5 minutes so a
+    /// suspended process shows up as a gap.
+    private func startWatchdog() {
+        guard watchdog == nil else { return }
+        watchdog = Task { @MainActor in
+            var beats = 0
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(3))
+                let keep = KeepAlive.shared
+                guard keep.wanted else { break }
+                if !keep.engine.isRunning {
+                    AutoDismissWatcher.shared.record("Keep-alive found stopped; restarting")
+                    keep.restart()
+                }
+                beats += 1
+                if beats % 100 == 0 {
+                    EventLog.action("ios.keepalive.alive", ["engine": keep.engine.isRunning,
+                                                             "app_state": UIApplication.shared.applicationState.rawValue])
+                }
+            }
+            KeepAlive.shared.watchdog = nil
+        }
+    }
+
     private func stop() {
+        watchdog?.cancel(); watchdog = nil
         retry?.cancel(); retry = nil
         endBridge()
         guard running else { return }
@@ -88,6 +117,14 @@ final class KeepAlive {
         })
         observers.append(nc.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { _ in
             Task { @MainActor in KeepAlive.shared.rebuild() }
+        })
+        // A new audio route (headphones, Bluetooth, CarPlay) stops the engine without an interruption.
+        observers.append(nc.addObserver(forName: .AVAudioEngineConfigurationChange, object: nil, queue: .main) { _ in
+            Task { @MainActor in
+                guard KeepAlive.shared.wanted else { return }
+                AutoDismissWatcher.shared.record("Audio route changed; restarting keep-alive")
+                KeepAlive.shared.restart()
+            }
         })
     }
 

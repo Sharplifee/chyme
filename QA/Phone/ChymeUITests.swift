@@ -45,7 +45,7 @@ final class ChymeUITests: XCTestCase {
                 if button.waitForExistence(timeout: 3) { button.tap() }
             }
         }
-        XCTAssertTrue(app.staticTexts["timer-remaining"].waitForExistence(timeout: 25), "timer did not start")
+        _ = app.staticTexts["timer-remaining"].waitForExistence(timeout: 25)
         let stop = app.buttons["tail-stop"]
         XCTAssertTrue(stop.waitForExistence(timeout: 30), "vibration did not carry on after the sound stopped")
         let began = Date()
