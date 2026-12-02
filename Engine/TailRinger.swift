@@ -44,8 +44,8 @@ final class TailRinger: ObservableObject {
     private var lastBuzz = Date.distantPast
     private var runtime: UIBackgroundTaskIdentifier = .invalid
 
-    static let category = "CHYMEE_TAIL"
-    static let stopAction = "CHYMEE_TAIL_STOP"
+    nonisolated static let category = "CHYMEE_TAIL"
+    nonisolated static let stopAction = "CHYMEE_TAIL_STOP"
 
     /// Called once at launch: the notification's Stop button, and who handles it.
     static func registerNotifications() {

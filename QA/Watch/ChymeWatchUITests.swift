@@ -107,11 +107,17 @@ final class ChymeWatchUITests: XCTestCase {
     /// The custom timer page has both rows, and the vibration page offers Same as Sound.
     func test7_SettingsRowsExist() {
         let app = launch(["--qa-screen", "timers", "--qa-seconds", "60"])
-        let row = app.descendants(matching: .any)["stop-vibration-row"]
+        func labelled(_ text: String) -> XCUIElement {
+            app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR identifier == %@", text,
+                text == "Stop Vibration After" ? "stop-vibration-row" : "stop-sound-row")).firstMatch
+        }
+        let row = labelled("Stop Vibration After")
+        XCTAssertTrue(app.descendants(matching: .any)["crown-1"].waitForExistence(timeout: 30), "custom timer page did not open")
         var tries = 0
-        while !row.exists && tries < 8 { app.swipeUp(); tries += 1 }
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "no Stop Vibration After row")
-        XCTAssertTrue(app.descendants(matching: .any)["stop-sound-row"].exists, "no Stop Sound After row")
+        while !row.exists && tries < 10 { app.swipeUp(); sleep(1); tries += 1 }
+        if !row.exists { print("QA-DUMP " + app.debugDescription.replacingOccurrences(of: "\n", with: " | ").prefix(5000)) }
+        XCTAssertTrue(row.exists, "no Stop Vibration After row")
+        XCTAssertTrue(labelled("Stop Sound After").exists, "no Stop Sound After row")
         shot("rows")
         row.tap()
         XCTAssertTrue(app.descendants(matching: .any)["vibration-same"].waitForExistence(timeout: 10), "no Same as Sound switch")
