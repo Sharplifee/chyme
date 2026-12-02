@@ -114,9 +114,12 @@ final class ChymeWatchUITests: XCTestCase {
         let row = labelled("Stop Vibration After")
         XCTAssertTrue(app.descendants(matching: .any)["crown-1"].waitForExistence(timeout: 30), "custom timer page did not open")
         var tries = 0
-        while !row.exists && tries < 12 { XCUIDevice.shared.rotateDigitalCrown(delta: 0.25); sleep(1); tries += 1 }
-        if !row.exists { for _ in 0..<12 where !row.exists { XCUIDevice.shared.rotateDigitalCrown(delta: -0.25); sleep(1) } }
-        if !row.exists { print("QA-DUMP " + app.debugDescription.replacingOccurrences(of: "\n", with: " | ").prefix(5000)) }
+        while !row.exists && tries < 10 {
+            let labels = app.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " / ")
+            print("QA-ROWS step \(tries): \(labels)")
+            app.swipeUp(velocity: .slow)
+            sleep(1); tries += 1
+        }
         XCTAssertTrue(row.exists, "no Stop Vibration After row")
         XCTAssertTrue(labelled("Stop Sound After").exists, "no Stop Sound After row")
         shot("rows")
