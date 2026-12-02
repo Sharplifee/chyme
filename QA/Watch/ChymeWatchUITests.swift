@@ -115,9 +115,11 @@ final class ChymeWatchUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["crown-1"].waitForExistence(timeout: 30), "custom timer page did not open")
         var tries = 0
         while !row.exists && tries < 10 {
-            let labels = app.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " / ")
+            let labels = app.buttons.allElementsBoundByIndex.map(\.label).joined(separator: " / ")
             print("QA-ROWS step \(tries): \(labels)")
-            app.swipeUp(velocity: .slow)
+            // Small drags: a full swipe jumps past rows the list only builds when they come on screen.
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+            start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)))
             sleep(1); tries += 1
         }
         XCTAssertTrue(row.exists, "no Stop Vibration After row")
