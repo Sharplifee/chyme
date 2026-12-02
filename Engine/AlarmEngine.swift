@@ -36,9 +36,14 @@ public final class AlarmEngine: ObservableObject {
             // Any alert we own uses its own cutoff; anything else that is ours
             // (e.g. a stopwatch alert whose record was reset) falls back to the
             // device default so nothing of ours can ever ring unbounded.
-            return store.loadAlarms().first { $0.id == id }?.autoDismiss
-                ?? store.loadTimers().first { $0.id == id }?.autoDismiss
-                ?? store.defaultAutoDismiss
+            if let alarm = store.loadAlarms().first(where: { $0.id == id }) {
+                return AlertPlan(label: alarm.label, sound: alarm.autoDismiss, vibration: alarm.vibration, soundName: alarm.soundName)
+            }
+            if let timer = store.loadTimers().first(where: { $0.id == id }) {
+                return AlertPlan(label: timer.label, sound: timer.autoDismiss, vibration: timer.vibration, soundName: timer.soundName)
+            }
+            let fallback = store.defaultAutoDismiss
+            return AlertPlan(label: "Chymee", sound: fallback, vibration: store.defaultVibrationDismiss ?? fallback, soundName: "System")
         }
         purgeOrphanedSystemAlarms()
         intentObserver = NotificationCenter.default.addObserver(forName: ChymeIntentSignal.name, object: nil, queue: .main) { note in
@@ -58,9 +63,13 @@ public final class AlarmEngine: ObservableObject {
     }
     /// Hold the process up only while something can ring with an auto-stop.
     private var needsKeepAlive: Bool {
-        alarms.contains { $0.isEnabled && $0.autoDismiss.isEnabled }
-            || timers.contains { $0.autoDismiss.isEnabled }
+        alarms.contains { $0.isEnabled && AutoDismiss.earlier($0.autoDismiss, $0.vibration).isEnabled }
+            || timers.contains { AutoDismiss.earlier($0.autoDismiss, $0.vibration).isEnabled }
+            || TailRinger.shared.isActive
     }
+
+    /// Re-check whether the process must stay up (called when a carried-on alert ends).
+    func refreshKeepAlive() { KeepAlive.shared.update(needed: needsKeepAlive) }
 
     private func publish() {
         store.save(alarms: alarms); store.save(timers: timers)
@@ -115,7 +124,8 @@ public final class AlarmEngine: ObservableObject {
                     #if canImport(AlarmKit)
                     try await AlarmKitBridge.scheduleFixed(id: alarm.id, hour: alarm.hour, minute: alarm.minute,
                         weekdays: alarm.repeatDays, label: alarm.label, sound: alarm.soundName, allowSnooze: alarm.snoozeEnabled,
-                        cutoffSeconds: alarm.autoDismiss.seconds)
+                        cutoffSeconds: AutoDismiss.earlier(alarm.autoDismiss, alarm.vibration).seconds)
+                    if alarm.autoDismiss != alarm.vibration { TailRinger.requestPermission() }
                     // Detached: a stopper failure must never surface as
                     // "Couldn't Complete Change" on the user's save.
                     #endif
@@ -125,7 +135,8 @@ public final class AlarmEngine: ObservableObject {
                 alarms.sort { $0.minuteOfDay < $1.minuteOfDay }
                 mirror(ClockCommand(action: "saveAlarm", alarm: alarm), when: alarm.isLinked || wasLinked, origin: command)
                 EventLog.action("ios.alarm.save", ["id": alarm.id.uuidString, "enabled": alarm.isEnabled,
-                                                   "cutoff": alarm.autoDismiss.seconds, "linked": alarm.isLinked, "remote": remote])
+                                                   "cutoff": alarm.autoDismiss.seconds, "vibration": alarm.vibration.seconds,
+                                                   "linked": alarm.isLinked, "remote": remote])
             case "deleteAlarm":
                 guard let id = command.id else { throw ClockError.invalid }
                 let wasLinked = alarms.first { $0.id == id }?.isLinked ?? false
@@ -147,12 +158,14 @@ public final class AlarmEngine: ObservableObject {
                 timer.endsAt = .now.addingTimeInterval(countdown); timer.pausedRemaining = nil
                 #if canImport(AlarmKit)
                 try await AlarmKitBridge.scheduleCountdown(id: timer.id, duration: countdown, label: timer.label, sound: timer.soundName,
-                                                           cutoffSeconds: timer.autoDismiss.seconds)
+                                                           cutoffSeconds: AutoDismiss.earlier(timer.autoDismiss, timer.vibration).seconds)
+                if timer.autoDismiss != timer.vibration { TailRinger.requestPermission() }
                 #endif
                 timers.removeAll { $0.id == timer.id }; timers.append(timer)
                 mirror(ClockCommand(action: "startTimer", timer: timer), when: timer.isLinked, origin: command)
                 EventLog.action("ios.timer.start", ["id": timer.id.uuidString, "seconds": Int(countdown),
-                                                    "cutoff": timer.autoDismiss.seconds, "linked": timer.isLinked, "remote": remote])
+                                                    "cutoff": timer.autoDismiss.seconds, "vibration": timer.vibration.seconds,
+                                                    "linked": timer.isLinked, "remote": remote])
             case "cancelTimer":
                 guard let id = command.id else { throw ClockError.invalid }
                 let wasLinked = timers.first { $0.id == id }?.isLinked ?? false

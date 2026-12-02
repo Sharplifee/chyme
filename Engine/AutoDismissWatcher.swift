@@ -13,9 +13,11 @@ final class AutoDismissWatcher: ObservableObject {
     private var poller: Task<Void, Never>?
     private var stoppers: [UUID: Task<Void, Never>] = [:]
     private var runtime: [UUID: UIBackgroundTaskIdentifier] = [:]
-    private var policyLookup: (@Sendable (UUID) -> AutoDismiss?)?
+    private var policyLookup: (@Sendable (UUID) -> AlertPlan?)?
+    /// What each ringing alert was set to, and when it began, for carrying on the longer of sound or vibration.
+    private var plans: [UUID: (plan: AlertPlan, start: Date)] = [:]
 
-    func start(policyLookup: @escaping @Sendable (UUID) -> AutoDismiss?) {
+    func start(policyLookup: @escaping @Sendable (UUID) -> AlertPlan?) {
         self.policyLookup = policyLookup
         guard observation == nil else { return }
         record("Monitor started; saved deadlines: \(deadlines.count)")
@@ -57,7 +59,8 @@ final class AutoDismissWatcher: ObservableObject {
         for id in alerting where stoppers[id] == nil {
             // A system update may arrive before the scheduling transaction saves its policy.
             // Do not mark the alert as handled until the policy is available.
-            guard let policy = policyLookup?(id), policy.isEnabled else { continue }
+            guard let plan = policyLookup?(id), plan.first.isEnabled else { continue }
+            let policy = plan.first
             let deadline: Date
             if let saved = deadlines[id.uuidString] {
                 deadline = saved
@@ -75,8 +78,9 @@ final class AutoDismissWatcher: ObservableObject {
                 deadline = start.addingTimeInterval(Double(policy.seconds))
                 deadlines[id.uuidString] = deadline
                 persist()
-                record("Alert \(id): stop after \(policy.seconds)s; deadline \(deadline.ISO8601Format()); app state \(UIApplication.shared.applicationState.rawValue)")
+                record("Alert \(id): stop after \(policy.seconds)s (sound \(plan.sound.seconds)s, vibration \(plan.vibration.seconds)s); deadline \(deadline.ISO8601Format()); app state \(UIApplication.shared.applicationState.rawValue)")
             }
+            plans[id] = (plan, deadline.addingTimeInterval(-Double(policy.seconds)))
             stoppers[id] = Task { await stop(id, at: deadline) }
         }
     }
@@ -112,6 +116,10 @@ final class AutoDismissWatcher: ObservableObject {
                     try AlarmManager.shared.stop(id: id)
                     deadlines[id.uuidString] = nil; persist()
                     record("System accepted stop: \(id); lateness \(max(0, Date().timeIntervalSince(deadline)))s; app state \(UIApplication.shared.applicationState.rawValue)")
+                    // Sound and vibration set to different times: carry on the longer one.
+                    if let entry = plans.removeValue(forKey: id) {
+                        TailRinger.shared.begin(id: id, plan: entry.plan, alertStart: entry.start)
+                    }
                     return
                 } catch {
                     record("Stop attempt \(attempt) failed for \(id): \(error.localizedDescription)")

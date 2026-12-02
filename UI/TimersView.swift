@@ -20,6 +20,7 @@ struct TimerFormView: View {
     @State private var seconds = Int(ChymeStore().defaultComplicationDuration)
     @State private var label = ""
     @State private var autoDismiss = ChymeStore().defaultAutoDismiss
+    @State private var vibrationDismiss = ChymeStore().defaultVibrationDismiss
     @State private var sound = ChymeSound.default.name
     @State private var linked = false
     var body: some View {
@@ -33,12 +34,12 @@ struct TimerFormView: View {
                 DurationPicker(seconds: $seconds)
                 TextField("Label", text: $label)
                 NavigationLink { SoundPickerView(selection: $sound) } label: { LabeledContent("Sound", value: sound) }
-                NavigationLink { AutoDismissPickerView(selection: $autoDismiss) } label: { LabeledContent("Stop Ringing After", value: autoDismiss.label) }
+                StopTimeRows(sound: $autoDismiss, vibration: $vibrationDismiss)
                 Toggle("Also on \(DeviceText.other)", isOn: $linked).tint(Theme.on)
                 ClockAction(title: clock.busy ? "Starting…" : "Start Timer", symbol: "play.fill", color: .green) {
                     let name = label.trimmingCharacters(in: .whitespacesAndNewlines)
                     // Runs on this device by itself. "Also on …" starts a linked copy on the other one.
-                    let timer = ChymeTimer(label: name.isEmpty ? "Timer" : name, duration: Double(seconds), autoDismiss: autoDismiss, soundName: sound, linked: linked ? true : nil)
+                    let timer = ChymeTimer(label: name.isEmpty ? "Timer" : name, duration: Double(seconds), autoDismiss: autoDismiss, soundName: sound, vibrationDismiss: vibrationDismiss, linked: linked ? true : nil)
                     Task {
                         if await clock.send(ClockCommand(action: "startTimer", timer: timer)), dismissOnStart { dismiss() }
                     }
@@ -91,7 +92,8 @@ struct TimerCard: View {
                     .contentTransition(.numericText()).minimumScaleFactor(0.6).lineLimit(1)
                     .accessibilityIdentifier("timer-remaining")
                 if remaining == 0 && timer.endsAt != nil { Text("Time’s up").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.stop) }
-                Text(timer.autoDismiss.isEnabled ? "Stops ringing by itself after \(timer.autoDismiss.label)" : "Rings until stopped")
+                Text(timer.autoDismiss.isEnabled || timer.vibration.isEnabled
+                     ? AutoDismiss.summary(sound: timer.autoDismiss, vibration: timer.vibration) : "Rings until stopped")
                     .font(.caption2).foregroundStyle(.secondary)
                 HStack {
                     if remaining > 0 {

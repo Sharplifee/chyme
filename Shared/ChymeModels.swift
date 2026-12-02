@@ -28,6 +28,23 @@ public struct AutoDismiss: Codable, Hashable, Sendable {
         return "\(m)m \(s)s"
     }
 
+    /// Whichever ends first. "Until stopped" never ends, so the other one wins.
+    public static func earlier(_ a: AutoDismiss, _ b: AutoDismiss) -> AutoDismiss {
+        if !a.isEnabled { return b }
+        if !b.isEnabled { return a }
+        return AutoDismiss(seconds: min(a.seconds, b.seconds))
+    }
+    /// Whichever ends last. "Until stopped" outlasts everything.
+    public static func later(_ a: AutoDismiss, _ b: AutoDismiss) -> AutoDismiss {
+        if !a.isEnabled || !b.isEnabled { return .never }
+        return AutoDismiss(seconds: max(a.seconds, b.seconds))
+    }
+    /// "Stops after 5 sec" or, when they differ, "Sound 5 sec · vibration 10 sec".
+    public static func summary(sound: AutoDismiss, vibration: AutoDismiss) -> String {
+        sound == vibration ? "Stops after " + sound.label
+                           : "Sound " + sound.label.lowercased() + " · vibration " + vibration.label.lowercased()
+    }
+
     public static let presets: [AutoDismiss] = [
         .threeSeconds, .fiveSeconds, .tenSeconds, .twentySeconds, .thirtySeconds,
         .oneMinute, .twoMinutes, .fiveMinutes, .tenMinutes, .never
@@ -44,7 +61,11 @@ public struct ChymeAlarm: Codable, Identifiable, Hashable, Sendable {
     public var isEnabled: Bool
     public var soundName: String
     public var snoozeEnabled: Bool
+    /// When the alert's sound stops by itself.
     public var autoDismiss: AutoDismiss
+    /// When its vibration stops by itself. nil = same time as the sound.
+    public var vibrationDismiss: AutoDismiss?
+    public var vibration: AutoDismiss { vibrationDismiss ?? autoDismiss }
     /// nil/false = lives only on the device that made it. true = mirrored on
     /// iPhone and Apple Watch; changing or cancelling it on one does the same on the other.
     public var linked: Bool?
@@ -58,8 +79,10 @@ public struct ChymeAlarm: Codable, Identifiable, Hashable, Sendable {
                 soundName: String = "System",
                 snoozeEnabled: Bool = true,
                 autoDismiss: AutoDismiss = .fiveMinutes,
+                vibrationDismiss: AutoDismiss? = nil,
                 linked: Bool? = nil) {
         self.linked = linked
+        self.vibrationDismiss = vibrationDismiss
         self.id = id
         self.label = label
         self.minuteOfDay = minuteOfDay
@@ -92,6 +115,9 @@ public struct ChymeTimer: Codable, Identifiable, Hashable, Sendable {
     public var label: String
     public var duration: TimeInterval
     public var autoDismiss: AutoDismiss
+    /// See `ChymeAlarm.vibrationDismiss`.
+    public var vibrationDismiss: AutoDismiss?
+    public var vibration: AutoDismiss { vibrationDismiss ?? autoDismiss }
     public var soundName: String
     public var endsAt: Date?
     public var pausedRemaining: TimeInterval?
@@ -104,8 +130,10 @@ public struct ChymeTimer: Codable, Identifiable, Hashable, Sendable {
                 duration: TimeInterval,
                 autoDismiss: AutoDismiss = .fiveMinutes,
                 soundName: String = "System",
+                vibrationDismiss: AutoDismiss? = nil,
                 linked: Bool? = nil) {
         self.linked = linked
+        self.vibrationDismiss = vibrationDismiss
         self.id = id
         self.label = label
         self.duration = duration
@@ -148,6 +176,11 @@ public struct ChymeSound: Codable, Hashable, Identifiable, Sendable {
                              "Beacon", "Summit", "Signal", "Uplift", "Twinkle",
                              "Crystal", "Hillside"].map(ChymeSound.init)
     public static let `default` = ChymeSound("System")
+    /// The bundled file to play for a sound name. "System" has no file of its own; Chime stands in.
+    public static func fileName(_ name: String) -> String {
+        let resolved = resolved(name)
+        return resolved == "System" ? "chime" : resolved.lowercased()
+    }
     public static func resolved(_ name: String) -> String {
         all.contains(where: { $0.name == name }) ? name : "System"
     }

@@ -68,44 +68,95 @@ struct RepeatPicker: View {
     }
 }
 
+enum StopKind { case sound, vibration }
+
+/// Picks when an alert's sound, or its vibration, stops by itself.
 struct AutoDismissPickerView: View {
-    #if os(watchOS)
-    private static let stopNote = "The watch ends the alert itself at this time. Until Stopped rings for up to 30 minutes, the longest watchOS allows."
-    #else
-    private static let stopNote = "Chymee stays awake in the background to end the alert at this time. If you force-quit Chymee or restart the iPhone before it rings, the alert continues until you stop it."
-    #endif
+    var kind: StopKind = .sound
     @Binding var selection: AutoDismiss
+    /// Vibration only: on = stop together with the sound.
+    var sameAsSound: Binding<Bool>? = nil
+    var soundStop: AutoDismiss? = nil
     @State private var customSeconds = 300
+
+    private var title: String { kind == .sound ? "Stop Sound After" : "Stop Vibration After" }
+    private var note: String {
+        #if os(watchOS)
+        kind == .sound
+            ? "The watch ends the alert tone itself at this time. Until Stopped lasts up to 30 minutes, the longest watchOS allows."
+            : "The watch stops vibrating at this time. Apple Watch plays a soft built-in tap with every vibration unless the watch is in Silent Mode; that is Apple's rule, not a setting here."
+        #else
+        kind == .sound
+            ? "Chymee stays awake in the background to end the alert at this time. If you force-quit Chymee or restart the iPhone before it rings, the alert continues until you stop it."
+            : "iPhone plays an alarm's sound and vibration together and gives apps no way to stop just one. So when the shorter of the two ends, Chymee ends the system alert and keeps the longer one going itself, with a notification you can tap to stop it."
+        #endif
+    }
     private var enabled: Binding<Bool> {
         Binding(get: { selection.isEnabled }, set: { value in
             selection = AutoDismiss(seconds: value ? max(1, customSeconds) : 0)
         })
     }
+    private var following: Bool { sameAsSound?.wrappedValue == true }
+
     var body: some View {
         Form {
-            Section {
-                Toggle("Stop Automatically", isOn: enabled).tint(Theme.on)
-                if selection.isEnabled {
-                    DurationPicker(seconds: $customSeconds, maximumHours: 99)
-                    Text("Stop after " + AutoDismiss(seconds: max(1, customSeconds)).label)
-                        .font(.footnote).foregroundStyle(.secondary)
+            if let sameAsSound {
+                Section {
+                    Toggle("Same as Sound", isOn: sameAsSound).tint(Theme.on)
+                        .accessibilityIdentifier("vibration-same")
+                } footer: {
+                    if following, let soundStop { Text("Vibration stops with the sound: " + soundStop.label.lowercased() + ".") }
                 }
-            } footer: {
-                #if os(watchOS)
-                Text("Tap hours, minutes, or seconds, then turn the Digital Crown. Minimum duration is 1 second.")
-                #else
-                Text("Choose hours, minutes, and seconds. Minimum duration is 1 second.")
-                #endif
+            }
+            if !following {
+                Section {
+                    Toggle(kind == .sound ? "Stop Sound Automatically" : "Stop Vibration Automatically", isOn: enabled).tint(Theme.on)
+                    if selection.isEnabled {
+                        DurationPicker(seconds: $customSeconds, maximumHours: 99)
+                        Text("Stop after " + AutoDismiss(seconds: max(1, customSeconds)).label)
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                } footer: {
+                    #if os(watchOS)
+                    Text("Tap hours, minutes, or seconds, then turn the Digital Crown. Minimum duration is 1 second.")
+                    #else
+                    Text("Choose hours, minutes, and seconds. Minimum duration is 1 second.")
+                    #endif
+                }
             }
             Section {
-                Text(Self.stopNote)
-                    .font(.footnote).foregroundStyle(.secondary)
+                Text(note).font(.footnote).foregroundStyle(.secondary)
             }
         }
-        .navigationTitle("Stop Ringing After")
+        .navigationTitle(title)
         .onAppear { customSeconds = min(359999, max(1, selection.isEnabled ? selection.seconds : 300)) }
         .onChange(of: customSeconds) { _, value in
             if selection.isEnabled { selection = AutoDismiss(seconds: max(1, value)) }
         }
+    }
+}
+
+/// The two rows every alarm, timer, stopwatch alert and timer button has:
+/// when the sound stops, and when the vibration stops.
+struct StopTimeRows: View {
+    @Binding var sound: AutoDismiss
+    /// nil = vibration stops with the sound.
+    @Binding var vibration: AutoDismiss?
+
+    private var sameAsSound: Binding<Bool> {
+        Binding(get: { vibration == nil }, set: { same in vibration = same ? nil : sound })
+    }
+    private var vibrationValue: Binding<AutoDismiss> {
+        Binding(get: { vibration ?? sound }, set: { vibration = $0 })
+    }
+    var body: some View {
+        NavigationLink { AutoDismissPickerView(kind: .sound, selection: $sound) } label: {
+            LabeledContent("Stop Sound After", value: sound.label)
+        }.accessibilityIdentifier("stop-sound-row")
+        NavigationLink {
+            AutoDismissPickerView(kind: .vibration, selection: vibrationValue, sameAsSound: sameAsSound, soundStop: sound)
+        } label: {
+            LabeledContent("Stop Vibration After", value: vibration.map(\.label) ?? "Same as Sound")
+        }.accessibilityIdentifier("stop-vibration-row")
     }
 }

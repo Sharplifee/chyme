@@ -34,6 +34,15 @@ public struct ChymeStore {
         nonmutating set { defaults.set(newValue.seconds, forKey: "defaultAutoDismiss") }
     }
 
+    /// nil = vibration stops at the same time as the sound.
+    public var defaultVibrationDismiss: AutoDismiss? {
+        get { (defaults.object(forKey: "defaultVibrationDismiss") as? Int).map(AutoDismiss.init(seconds:)) }
+        nonmutating set {
+            if let value = newValue { defaults.set(value.seconds, forKey: "defaultVibrationDismiss") }
+            else { defaults.removeObject(forKey: "defaultVibrationDismiss") }
+        }
+    }
+
     private func decode<T: Decodable>(_ key: String) -> [T] {
         guard let d = defaults.data(forKey: key) else { return [] }
         return (try? JSONDecoder().decode([T].self, from: d)) ?? []

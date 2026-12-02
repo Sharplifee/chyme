@@ -26,7 +26,7 @@ struct AlarmsView: View {
                                 #endif
                                 .monospacedDigit().foregroundStyle(alarm.isEnabled ? .primary : .secondary)
                             Text(alarm.label).font(.subheadline).foregroundStyle(alarm.isEnabled ? .primary : .secondary)
-                            Text(ClockText.repeatLabel(alarm.repeatDays) + " · stops after " + alarm.autoDismiss.label + (alarm.isLinked ? " · both devices" : ""))
+                            Text(ClockText.repeatLabel(alarm.repeatDays) +  " · " + AutoDismiss.summary(sound: alarm.autoDismiss, vibration: alarm.vibration).lowercased() + (alarm.isLinked ? " · both devices" : ""))
                                 .font(.caption).foregroundStyle(.secondary)
                         }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                     }.buttonStyle(.plain).accessibilityLabel("Edit \(alarm.label), \(ClockText.time(alarm.minuteOfDay))")
@@ -49,7 +49,7 @@ struct AlarmsView: View {
             }
         }
     }
-    private func add() { editing = ChymeAlarm(minuteOfDay: 420, soundName: ChymeSound.default.name, autoDismiss: ChymeStore().defaultAutoDismiss) }
+    private func add() { editing = ChymeAlarm(minuteOfDay: 420, soundName: ChymeSound.default.name, autoDismiss: ChymeStore().defaultAutoDismiss, vibrationDismiss: ChymeStore().defaultVibrationDismiss) }
 }
 
 struct AlarmEditor: View {
@@ -85,9 +85,7 @@ struct AlarmEditor: View {
                     LabeledContent("Sound", value: ChymeSound.resolved(alarm.soundName))
                 }
                 Toggle("Snooze", isOn: $alarm.snoozeEnabled).tint(Theme.on)
-                NavigationLink { AutoDismissPickerView(selection: $alarm.autoDismiss) } label: {
-                    LabeledContent("Stop Ringing After", value: alarm.autoDismiss.label)
-                }
+                StopTimeRows(sound: $alarm.autoDismiss, vibration: $alarm.vibrationDismiss)
             }
             Section {
                 Toggle("Also on \(DeviceText.other)", isOn: Binding(get: { alarm.isLinked }, set: { alarm.linked = $0 ? true : nil })).tint(Theme.on)

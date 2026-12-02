@@ -3,6 +3,7 @@ import SwiftUI
 struct SettingsView: View {
     @State private var duration = Int(ChymeStore().defaultComplicationDuration)
     @State private var dismiss = ChymeStore().defaultAutoDismiss
+    @State private var vibration = ChymeStore().defaultVibrationDismiss
     #if os(watchOS)
     @State private var complicationCheck = "Checking…"
     #endif
@@ -12,7 +13,7 @@ struct SettingsView: View {
                 NavigationLink { DurationPicker(seconds: $duration).padding().navigationTitle("Default Timer") } label: {
                     LabeledContent("Timer", value: ClockText.duration(Double(duration)))
                 }
-                NavigationLink { AutoDismissPickerView(selection: $dismiss) } label: { LabeledContent("Stop Ringing After", value: dismiss.label) }
+                StopTimeRows(sound: $dismiss, vibration: $vibration)
             }
             #if os(iOS)
             Section {
@@ -37,6 +38,7 @@ struct SettingsView: View {
         #endif
         .onChange(of: duration) { _, value in ChymeStore().defaultComplicationDuration = Double(max(1, value)) }
         .onChange(of: dismiss) { _, value in ChymeStore().defaultAutoDismiss = value }
+        .onChange(of: vibration) { _, value in ChymeStore().defaultVibrationDismiss = value }
     }
 }
 

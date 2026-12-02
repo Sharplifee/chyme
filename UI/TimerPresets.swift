@@ -8,8 +8,17 @@ import WatchKit
 struct TimerPreset: Codable, Identifiable {
     var id = UUID()
     var seconds: Int
-    /// nil = use this device's default "Stop Ringing After".
+    /// nil = use this device's default sound stop time.
     var cutoff: AutoDismiss?
+    /// nil = use this device's default vibration stop time; -1 = stop with the sound.
+    var vibrationSeconds: Int?
+
+    var sound: AutoDismiss { cutoff ?? ChymeStore().defaultAutoDismiss }
+    /// nil = vibration stops with the sound.
+    var vibration: AutoDismiss? {
+        guard let value = vibrationSeconds else { return ChymeStore().defaultVibrationDismiss }
+        return value < 0 ? nil : AutoDismiss(seconds: value)
+    }
 
     /// Big text and small caption for the button: "5" / "MIN", "2" / "HR", "45" / "SEC".
     var face: (value: String, unit: String) {
@@ -89,8 +98,9 @@ struct WatchTimersView: View {
         WKInterfaceDevice.current().play(.start)
         EventLog.action("tap.preset", ["seconds": preset.seconds])
         let timer = ChymeTimer(label: "Timer", duration: Double(max(1, preset.seconds)),
-                               autoDismiss: preset.cutoff ?? ChymeStore().defaultAutoDismiss,
-                               soundName: ChymeSound.default.name)
+                               autoDismiss: preset.sound,
+                               soundName: ChymeSound.default.name,
+                               vibrationDismiss: preset.vibration)
         Task { await clock.send(ClockCommand(action: "startTimer", timer: timer)) }
     }
 }
@@ -126,7 +136,7 @@ struct PresetsEditorView: View {
                     NavigationLink { PresetEditView(preset: $preset) } label: {
                         VStack(alignment: .leading) {
                             Text(preset.spoken).font(.headline).monospacedDigit()
-                            Text("Stops after " + (preset.cutoff ?? ChymeStore().defaultAutoDismiss).label)
+                            Text(AutoDismiss.summary(sound: preset.sound, vibration: preset.vibration ?? preset.sound))
                                 .font(.caption2).foregroundStyle(.secondary)
                         }
                     }
@@ -150,13 +160,11 @@ struct PresetsEditorView: View {
 struct PresetEditView: View {
     @Binding var preset: TimerPreset
     var body: some View {
-        let cutoff = Binding<AutoDismiss>(get: { preset.cutoff ?? ChymeStore().defaultAutoDismiss },
-                                          set: { preset.cutoff = $0 })
+        let sound = Binding<AutoDismiss>(get: { preset.sound }, set: { preset.cutoff = $0 })
+        let vibration = Binding<AutoDismiss?>(get: { preset.vibration }, set: { preset.vibrationSeconds = $0?.seconds ?? -1 })
         List {
             DurationPicker(seconds: Binding(get: { preset.seconds }, set: { preset.seconds = max(1, $0) }))
-            NavigationLink { AutoDismissPickerView(selection: cutoff) } label: {
-                LabeledContent("Stop Ringing After", value: cutoff.wrappedValue.label)
-            }
+            StopTimeRows(sound: sound, vibration: vibration)
         }
         .navigationTitle(preset.spoken)
     }

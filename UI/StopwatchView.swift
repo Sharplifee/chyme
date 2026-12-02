@@ -16,6 +16,12 @@ struct StopwatchView: View {
     private var alertDismiss: AutoDismiss { AutoDismiss(seconds: alertDismissSeconds) }
     private var dismissBinding: Binding<AutoDismiss> { Binding(get: { alertDismiss }, set: { alertDismissSeconds = $0.seconds }) }
     @AppStorage("stopwatch.alertSound") private var alertSound = "System"
+    /// -1 = vibration stops with the sound.
+    @AppStorage("stopwatch.alertVibration") private var alertVibrationSeconds = -1
+    private var vibrationBinding: Binding<AutoDismiss?> {
+        Binding(get: { alertVibrationSeconds < 0 ? nil : AutoDismiss(seconds: alertVibrationSeconds) },
+                set: { alertVibrationSeconds = $0?.seconds ?? -1 })
+    }
 
     var body: some View {
         ScrollView {
@@ -94,7 +100,7 @@ struct StopwatchView: View {
             if alertEnabled {
                 DurationPicker(seconds: $alertSeconds)
                 NavigationLink { SoundPickerView(selection: $alertSound) } label: { LabeledContent("Sound", value: alertSound) }
-                NavigationLink { AutoDismissPickerView(selection: dismissBinding) } label: { LabeledContent("Stop Ringing After", value: alertDismiss.label) }
+                StopTimeRows(sound: dismissBinding, vibration: vibrationBinding)
             }
         }.disabled(state.running || clock.busy)
     }
@@ -120,7 +126,8 @@ struct StopwatchView: View {
             if alertEnabled {
                 let remaining = Double(alertSeconds) - state.value()
                 guard remaining > 0 else { clock.error = "Choose an alert time later than the stopwatch’s current time."; return }
-                let timer = ChymeTimer(label: "Stopwatch", duration: remaining, autoDismiss: alertDismiss, soundName: alertSound)
+                let timer = ChymeTimer(label: "Stopwatch", duration: remaining, autoDismiss: alertDismiss, soundName: alertSound,
+                                       vibrationDismiss: vibrationBinding.wrappedValue)
                 guard await clock.send(ClockCommand(action: "startTimer", timer: timer)) else { return }
                 state.alertID = timer.id
             }

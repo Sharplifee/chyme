@@ -73,4 +73,48 @@ final class ChymeWatchUITests: XCTestCase {
         shot("after-background")
         XCTAssertFalse(app.buttons["ring-stop"].exists, "still ringing long after the stop time")
     }
+
+    /// Sound set to 2 seconds, vibration to 6: the ring must last about 6 seconds.
+    func test5_VibrationOutlastsSound() {
+        let app = launch(["--qa-screen", "home", "--qa-timer", "5", "--qa-cutoff", "2", "--qa-vibration", "6"])
+        let stop = app.buttons["ring-stop"]
+        XCTAssertTrue(stop.waitForExistence(timeout: 20), "never rang")
+        let began = Date()
+        sleep(4)
+        XCTAssertTrue(stop.exists, "ring ended at the sound time instead of carrying on with the vibration")
+        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: stop)
+        wait(for: [gone], timeout: 10)
+        let rang = Date().timeIntervalSince(began)
+        print("QA-SPLIT vibration-longer rang \(rang)s")
+        XCTAssertGreaterThan(rang, 5.0, "stopped too early: \(rang)s with a 6s vibration")
+        XCTAssertLessThan(rang, 8.0, "rang \(rang)s with a 6s vibration")
+    }
+
+    /// Sound set to 6 seconds, vibration to 2: the ring must last about 6 seconds.
+    func test6_SoundOutlastsVibration() {
+        let app = launch(["--qa-screen", "home", "--qa-timer", "5", "--qa-cutoff", "6", "--qa-vibration", "2"])
+        let stop = app.buttons["ring-stop"]
+        XCTAssertTrue(stop.waitForExistence(timeout: 20), "never rang")
+        let began = Date()
+        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: stop)
+        wait(for: [gone], timeout: 12)
+        let rang = Date().timeIntervalSince(began)
+        print("QA-SPLIT sound-longer rang \(rang)s")
+        XCTAssertGreaterThan(rang, 5.0, "stopped too early: \(rang)s with a 6s sound")
+        XCTAssertLessThan(rang, 8.0, "rang \(rang)s with a 6s sound")
+    }
+
+    /// The custom timer page has both rows, and the vibration page offers Same as Sound.
+    func test7_SettingsRowsExist() {
+        let app = launch(["--qa-screen", "timers", "--qa-seconds", "60"])
+        let row = app.descendants(matching: .any)["stop-vibration-row"]
+        var tries = 0
+        while !row.exists && tries < 8 { app.swipeUp(); tries += 1 }
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "no Stop Vibration After row")
+        XCTAssertTrue(app.descendants(matching: .any)["stop-sound-row"].exists, "no Stop Sound After row")
+        shot("rows")
+        row.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["vibration-same"].waitForExistence(timeout: 10), "no Same as Sound switch")
+        shot("vibration-page")
+    }
 }

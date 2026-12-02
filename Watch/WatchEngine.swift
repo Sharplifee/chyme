@@ -3,6 +3,7 @@ import WatchKit
 import Combine
 import UserNotifications
 import WidgetKit
+import AVFoundation
 
 /// Read by the session's haptic repeat handler, which the system calls off the
 /// main thread. When it goes false the handler returns 0 and the buzzing ends.
@@ -44,8 +45,16 @@ final class WatchEngine: NSObject, ObservableObject {
     struct Ring: Equatable {
         var label: String
         var startedAt: Date
-        var stopAt: Date
+        /// When the alert tone stops by itself.
+        var soundStopAt: Date
+        /// When the vibration stops by itself.
+        var buzzStopAt: Date
+        var soundName: String
         var untilStopped: Bool
+        /// The ring is over once both have stopped.
+        var stopAt: Date { max(soundStopAt, buzzStopAt) }
+        var soundLogged = false
+        var buzzLogged = false
     }
 
     @Published private(set) var alarms: [ChymeAlarm] = []
@@ -64,6 +73,9 @@ final class WatchEngine: NSObject, ObservableObject {
     private var sessionNotifying = false
     private var sessionFailures = 0
     private let flag = RingFlag()
+    /// The session's repeating vibration is running (it ends for good once its handler returns 0).
+    private var sessionBuzzing = false
+    private let tone = WatchTone()
     private var loop: Task<Void, Never>?
     private var hapticLoop: Task<Void, Never>?
     private var started = false
@@ -124,6 +136,7 @@ final class WatchEngine: NSObject, ObservableObject {
         incoming.delegate = self
         session = incoming
         sessionNotifying = false
+        sessionBuzzing = false
         EventLog.action("watch.session.adopt", ["state": incoming.state.rawValue])
         if incoming.state == .running { sessionStarted() }
     }
@@ -240,7 +253,8 @@ final class WatchEngine: NSObject, ObservableObject {
         var dirty = false
         for timer in timers where ringing[timer.id] == nil {
             guard let end = timer.endsAt, end <= now else { continue }
-            if !beginRing(id: timer.id, label: timer.label, cutoff: timer.autoDismiss, firedAt: end, now: now) {
+            if !beginRing(id: timer.id, label: timer.label, sound: timer.autoDismiss, vibration: timer.vibration,
+                          soundName: timer.soundName, firedAt: end, now: now) {
                 finish(timer.id, now: now)
             }
             dirty = true
@@ -252,7 +266,8 @@ final class WatchEngine: NSObject, ObservableObject {
                 continue
             }
             guard fire <= now else { continue }
-            if !beginRing(id: alarm.id, label: alarm.label, cutoff: alarm.autoDismiss, firedAt: fire, now: now) {
+            if !beginRing(id: alarm.id, label: alarm.label, sound: alarm.autoDismiss, vibration: alarm.vibration,
+                          soundName: alarm.soundName, firedAt: fire, now: now) {
                 finish(alarm.id, now: now)
             }
             dirty = true
@@ -261,21 +276,36 @@ final class WatchEngine: NSObject, ObservableObject {
             endRing(id, reason: ring.untilStopped ? "limit" : "auto-stop", byUser: false)
             dirty = true
         }
+        // Sound and vibration each stop at their own time.
+        for (id, ring) in ringing {
+            if !ring.soundLogged, ring.soundStopAt <= now, ring.soundStopAt < ring.stopAt {
+                ringing[id]?.soundLogged = true
+                EventLog.action("watch.ring.sound_off", ["id": id.uuidString, "after_ms": Int(now.timeIntervalSince(ring.startedAt) * 1000)])
+            }
+            if !ring.buzzLogged, ring.buzzStopAt <= now, ring.buzzStopAt < ring.stopAt {
+                ringing[id]?.buzzLogged = true
+                EventLog.action("watch.ring.vibration_off", ["id": id.uuidString, "after_ms": Int(now.timeIntervalSince(ring.startedAt) * 1000)])
+            }
+        }
+        applyChannels(now: now)
         if dirty { changed() }
     }
 
     /// Returns false when the item's whole ring window has already passed.
-    private func beginRing(id: UUID, label: String, cutoff: AutoDismiss, firedAt: Date, now: Date) -> Bool {
+    private func beginRing(id: UUID, label: String, sound: AutoDismiss, vibration: AutoDismiss,
+                           soundName: String, firedAt: Date, now: Date) -> Bool {
         // "Until stopped" is bounded by the 30 minutes watchOS gives a session.
-        let window = cutoff.isEnabled ? TimeInterval(cutoff.seconds) : 1800
-        let stopAt = firedAt.addingTimeInterval(window)
-        guard stopAt > now else {
+        func end(_ cutoff: AutoDismiss) -> Date { firedAt.addingTimeInterval(cutoff.isEnabled ? TimeInterval(cutoff.seconds) : 1800) }
+        let soundStop = end(sound), buzzStop = end(vibration)
+        guard max(soundStop, buzzStop) > now else {
             EventLog.action("watch.ring.missed", ["id": id.uuidString, "late_s": Int(now.timeIntervalSince(firedAt))])
             return false
         }
-        ringing[id] = Ring(label: label, startedAt: now, stopAt: stopAt, untilStopped: !cutoff.isEnabled)
+        ringing[id] = Ring(label: label, startedAt: now, soundStopAt: soundStop, buzzStopAt: buzzStop,
+                           soundName: soundName, untilStopped: !sound.isEnabled || !vibration.isEnabled)
         clearNotifications(for: id)
-        EventLog.action("watch.ring.start", ["id": id.uuidString, "label": label, "cutoff": cutoff.seconds,
+        EventLog.action("watch.ring.start", ["id": id.uuidString, "label": label, "cutoff": sound.seconds,
+                                             "vibration": vibration.seconds,
                                              "late_ms": Int(now.timeIntervalSince(firedAt) * 1000),
                                              "via_session": session?.state == .running])
         updateHaptics()
@@ -321,20 +351,34 @@ final class WatchEngine: NSObject, ObservableObject {
         }
     }
 
+    /// Turn the tone and the vibration on or off to match every ring's own times.
+    private func applyChannels(now: Date) {
+        let buzz = ringing.values.contains { $0.buzzStopAt > now }
+        let soundRing = ringing.values.filter { $0.soundStopAt > now }.min { $0.startedAt < $1.startedAt }
+        if let soundRing { tone.play(ChymeSound.fileName(soundRing.soundName)) } else { tone.stop() }
+        if flag.isOn != buzz {
+            flag.set(buzz)
+            if !buzz { hapticLoop?.cancel(); hapticLoop = nil; sessionBuzzing = false }
+            else { updateHaptics() }
+        }
+    }
+
     private func updateHaptics() {
-        let active = !ringing.isEmpty
+        let active = ringing.values.contains { $0.buzzStopAt > Date() }
         flag.set(active)
+        if ringing.isEmpty { tone.stop() }
         if active {
             if let live = session, live.state == .running {
                 hapticLoop?.cancel(); hapticLoop = nil
-                if !sessionNotifying {
+                if !sessionBuzzing {
                     sessionNotifying = true
+                    sessionBuzzing = true
                     Self.notify(live, flag: flag)
                 }
             } else if hapticLoop == nil {
                 hapticLoop = Task { @MainActor in
                     let engine = WatchEngine.shared
-                    while !engine.ringing.isEmpty && !Task.isCancelled && engine.session?.state != .running {
+                    while engine.flag.isOn && !Task.isCancelled && engine.session?.state != .running {
                         WKInterfaceDevice.current().play(.notification)
                         try? await Task.sleep(for: .milliseconds(1500))
                     }
@@ -343,7 +387,8 @@ final class WatchEngine: NSObject, ObservableObject {
             }
         } else {
             hapticLoop?.cancel(); hapticLoop = nil
-            if let live = session, live.state == .running { endSession(live) }
+            // Keep the session only while a tone is still sounding.
+            if ringing.isEmpty, let live = session, live.state == .running { endSession(live) }
         }
     }
 
@@ -359,6 +404,7 @@ final class WatchEngine: NSObject, ObservableObject {
 
     private func endSession(_ live: WKExtendedRuntimeSession) {
         sessionNotifying = false
+        sessionBuzzing = false
         live.invalidate()
     }
 
@@ -402,6 +448,7 @@ final class WatchEngine: NSObject, ObservableObject {
         sessionItem = next.id
         sessionTarget = next.date
         sessionNotifying = false
+        sessionBuzzing = false
         EventLog.action("watch.session.schedule", ["id": next.id.uuidString,
                                                    "in_s": Int(next.date.timeIntervalSince(now))])
     }
@@ -438,6 +485,7 @@ final class WatchEngine: NSObject, ObservableObject {
         let wasRinging = sessionNotifying
         session = nil
         sessionNotifying = false
+        sessionBuzzing = false
         if error != nil {
             // watchOS refused the session. Forget it so this item's backup notification
             // goes out on time instead of two seconds late, and try once more at most.
@@ -599,5 +647,50 @@ extension WatchEngine: WKExtendedRuntimeSessionDelegate {
         let code = reason.rawValue
         let message = (error as NSError?).map { "\($0.domain) \($0.code): \($0.localizedDescription)" }
         Task { @MainActor in WatchEngine.shared.sessionEnded(ended, reason: code, error: message) }
+    }
+}
+
+/// The alert tone, played through the watch speaker, separate from the vibration
+/// so each can stop at its own time.
+@MainActor
+final class WatchTone {
+    private var player: AVAudioPlayer?
+    private var current: String?
+    private var failed: String?
+
+    func play(_ file: String) {
+        if current == file, player?.isPlaying == true { return }
+        stop()
+        guard failed != file else { return }
+        guard let url = Bundle.main.url(forResource: file, withExtension: "wav") else {
+            failed = file
+            EventLog.action("watch.tone.missing", ["file": file])
+            return
+        }
+        do {
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.playback, mode: .default)
+            try session.setActive(true)
+            let player = try AVAudioPlayer(contentsOf: url)
+            player.numberOfLoops = -1
+            player.volume = 1
+            guard player.play() else { throw NSError(domain: "WatchTone", code: 1) }
+            self.player = player
+            current = file
+            EventLog.action("watch.tone.start", ["file": file])
+        } catch {
+            failed = file
+            EventLog.action("watch.tone.failed", ["file": file, "error": "\(error)"])
+        }
+    }
+
+    func stop() {
+        guard let player else { return }
+        player.stop()
+        self.player = nil
+        current = nil
+        failed = nil
+        try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
+        EventLog.action("watch.tone.stop")
     }
 }

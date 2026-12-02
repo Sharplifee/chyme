@@ -42,10 +42,11 @@ final class ClockController: ObservableObject {
         if let seconds = number("--qa-seconds") { tab = "timers"; suggestedDuration = Int(seconds) }
         if let duration = number("--qa-timer") {
             let cutoff = Int(number("--qa-cutoff") ?? 3)
+            let buzz = number("--qa-vibration").map { AutoDismiss(seconds: Int($0)) }
             Task { [weak self] in
                 try? await Task.sleep(for: .seconds(1))
                 await self?.send(ClockCommand(action: "startTimer",
-                    timer: ChymeTimer(label: "QA", duration: duration, autoDismiss: AutoDismiss(seconds: cutoff))))
+                    timer: ChymeTimer(label: "QA", duration: duration, autoDismiss: AutoDismiss(seconds: cutoff), vibrationDismiss: buzz)))
             }
         }
         #endif

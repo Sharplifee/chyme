@@ -32,4 +32,30 @@ final class ChymeUITests: XCTestCase {
 
     func test1_AutoStopAppOpen() { run(background: false, name: "open") }
     func test2_AutoStopAppInBackground() { run(background: true, name: "background") }
+
+    /// Sound 3 seconds, vibration 8: the system alert ends at 3 and the vibration carries on to 8.
+    func test3_VibrationCarriesOn() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--qa-reset", "--qa-screen", "timers", "--qa-timer", "12", "--qa-cutoff", "3", "--qa-vibration", "8"]
+        app.launch()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for _ in 0..<3 {
+            for label in ["Allow", "Continue", "OK"] {
+                let button = springboard.buttons[label]
+                if button.waitForExistence(timeout: 3) { button.tap() }
+            }
+        }
+        XCTAssertTrue(app.staticTexts["timer-remaining"].waitForExistence(timeout: 25), "timer did not start")
+        let stop = app.buttons["tail-stop"]
+        XCTAssertTrue(stop.waitForExistence(timeout: 30), "vibration did not carry on after the sound stopped")
+        let began = Date()
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "tail"; shot.lifetime = .keepAlways; add(shot)
+        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: stop)
+        wait(for: [gone], timeout: 12)
+        let ran = Date().timeIntervalSince(began)
+        print("QA-TAIL ran \(ran)s (expected about 5s)")
+        XCTAssertLessThan(ran, 7.5, "vibration ran \(ran)s past the sound, expected about 5s")
+        sleep(4)   // let the event log upload
+    }
 }
