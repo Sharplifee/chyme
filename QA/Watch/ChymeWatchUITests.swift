@@ -129,4 +129,31 @@ final class ChymeWatchUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["vibration-same"].waitForExistence(timeout: 10), "no Same as Sound switch")
         shot("vibration-page")
     }
+
+    /// Press and hold a timer button, move it, and check nothing started.
+    func test8_PressAndHoldRearranges() {
+        let app = launch(["--qa-screen", "timers"])
+        let one = app.buttons["preset-60"], three = app.buttons["preset-180"]
+        XCTAssertTrue(one.waitForExistence(timeout: 30), "preset grid missing")
+        XCTAssertLessThan(one.frame.minX, three.frame.minX, "1 MIN should start on the left")
+        three.press(forDuration: 1.0)
+        XCTAssertTrue(app.buttons["arrange-done"].waitForExistence(timeout: 5), "press and hold did not start rearranging")
+        shot("arranging")
+        one.tap()   // 3 MIN is already picked up; drop it where 1 MIN is
+        sleep(1)
+        print("QA-ARRANGE 1min x=\(one.frame.minX) 3min x=\(three.frame.minX)")
+        XCTAssertLessThan(three.frame.minX, one.frame.minX, "3 MIN did not move in front of 1 MIN")
+        app.buttons["arrange-done"].tap()
+        XCTAssertFalse(app.buttons["arrange-done"].waitForExistence(timeout: 2), "still rearranging after Done")
+        XCTAssertFalse(app.staticTexts["timer-remaining"].exists, "rearranging started a timer")
+        shot("arranged")
+    }
+
+    /// With no screen asked for, the app opens on the Timers grid.
+    func test9_OpensOnTimers() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--qa-reset"]
+        app.launch()
+        XCTAssertTrue(app.buttons["preset-60"].waitForExistence(timeout: 30), "did not open on Timers")
+    }
 }

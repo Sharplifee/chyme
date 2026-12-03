@@ -195,8 +195,8 @@ struct ChymeLiveComplication: Widget {
             let resolved = entry.state.anyContent(at: entry.date, minutes: entry.minutes)
             ClockComplicationFace(content: resolved.0, symbol: resolved.1, url: resolved.2, now: entry.date)
         }
-        .configurationDisplayName("Chymee")
-        .description("Shows whatever is active on this watch: a running timer, the stopwatch, or your next alarm.")
+        .configurationDisplayName("Any Running")
+        .description("Shows whichever is going: a running timer, else the stopwatch, else the next alarm. For one thing only, pick Timer, Stopwatch or Alarms instead.")
         .supportedFamilies(allFamilies)
     }
 }
@@ -208,8 +208,26 @@ struct ChymeTimerComplication: Widget {
                 url: content.isLive ? URL(string: "chymee://timers")! : URL(string: "chymee://timers?seconds=\(entry.minutes * 60)")!,
                 now: entry.date)
         }
+        .configurationDisplayName("Timer with Length")
+        .description("Timers only. Counts down a running timer; with none running, shows your chosen length and opens it ready to start.")
+        .supportedFamilies(allFamilies)
+    }
+}
+/// Timers only, nothing else: counts down a running timer, otherwise sits still
+/// as the timer symbol. Tap opens the Timers grid.
+struct PlainTimerComplication: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "ChymeeTimer", provider: ClockProvider()) { entry in
+            let content: LiveContent = {
+                switch entry.state.timerContent(at: entry.date, minutes: entry.minutes) {
+                case .idle: return .idle(title: "Timer", subtitle: "Not running")
+                case let other: return other
+                }
+            }()
+            ClockComplicationFace(content: content, symbol: "timer", url: URL(string: "chymee://timers")!, now: entry.date)
+        }
         .configurationDisplayName("Timer")
-        .description("Counts down the running timer. With none running, tap to open your chosen duration.")
+        .description("Timers only. Counts down a running timer and shows nothing else.")
         .supportedFamilies(allFamilies)
     }
 }
@@ -236,5 +254,8 @@ struct StopwatchComplication: Widget {
     }
 }
 @main struct ChymeWatchWidgetBundle: WidgetBundle {
-    var body: some Widget { ChymeLiveComplication(); ChymeTimerComplication(); AlarmsComplication(); StopwatchComplication() }
+    var body: some Widget {
+        PlainTimerComplication(); StopwatchComplication(); AlarmsComplication()
+        ChymeTimerComplication(); ChymeLiveComplication()
+    }
 }

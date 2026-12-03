@@ -41,7 +41,12 @@ struct ChymeWatchApp: App {
             // A complication or link asks for a screen: push it on the one stack, so the
             // ringing screen above always covers it (a sheet used to hide the ringing screen).
             .onChange(of: clock.tab) { _, tab in route(tab) }
-            .onAppear { route(clock.tab) }
+            .onAppear {
+                // Chymee opens straight to the Timers grid; Back goes to the menu.
+                if clock.tab == "home", clock.path.isEmpty,
+                   !ProcessInfo.processInfo.arguments.contains("--qa-screen") { clock.path = ["timers"] }
+                route(clock.tab)
+            }
             .onChange(of: phase) { _, value in if value == .active { WatchEngine.shared.activated() } }
             .alert("Couldn’t Complete Change", isPresented: Binding(get: { clock.error != nil }, set: { if !$0 { clock.error = nil } })) {
                 Button("OK") { clock.error = nil }

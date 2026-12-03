@@ -23,8 +23,30 @@ struct TimerFormView: View {
     @State private var vibrationDismiss = ChymeStore().defaultVibrationDismiss
     @State private var sound = ChymeSound.default.name
     @State private var linked = false
+    #if !os(watchOS)
+    @StateObject private var presets = PresetStore.shared
+    #endif
     var body: some View {
         List {
+            #if !os(watchOS)
+            if showActive {
+                Section {
+                    PresetGrid(store: presets,
+                               columns: [GridItem(.adaptive(minimum: 78, maximum: 110), spacing: 10)],
+                               onStart: { preset in
+                                   EventLog.action("tap.preset", ["seconds": preset.seconds])
+                                   Task { await clock.send(ClockCommand(action: "startTimer", timer: preset.timer())) }
+                               })
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                } header: {
+                    Text("All Timers")
+                } footer: {
+                    NavigationLink("Edit Timers") { PresetsEditorView() }
+                        .font(.footnote)
+                }
+            }
+            #endif
             if showActive && !clock.snapshot.timers.isEmpty {
                 Section("Active Timers") {
                     ForEach(clock.snapshot.timers) { timer in TimerCard(timer: timer) }

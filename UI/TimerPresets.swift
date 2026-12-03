@@ -53,6 +53,82 @@ final class PresetStore: ObservableObject {
     }
 }
 
+/// The All Timers grid, on both devices. Tap a button to start that timer.
+/// Press and hold any button to rearrange: tap a timer, then tap where it
+/// should go; the minus badge removes one; Sort puts them shortest first.
+struct PresetGrid: View {
+    @ObservedObject var store: PresetStore
+    let columns: [GridItem]
+    let onStart: (TimerPreset) -> Void
+    var onCustom: (() -> Void)? = nil
+    @State private var arranging = false
+    @State private var picked: UUID?
+    @State private var bump = 0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if arranging {
+                Text(picked == nil ? "Tap a timer to move it." : "Now tap where it should go.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                HStack(spacing: 8) {
+                    Button("Sort", systemImage: "arrow.up.arrow.down") {
+                        withAnimation { store.presets.sort { $0.seconds < $1.seconds } }
+                        picked = nil; bump += 1
+                        EventLog.action("tap.presets_sort")
+                    }
+                    .buttonStyle(.bordered).accessibilityIdentifier("arrange-sort")
+                    Button("Done") { withAnimation { arranging = false; picked = nil } }
+                        .buttonStyle(.borderedProminent).tint(Theme.on).foregroundStyle(.black)
+                        .accessibilityIdentifier("arrange-done")
+                }
+            }
+            LazyVGrid(columns: columns, spacing: 6) {
+                ForEach(store.presets) { preset in
+                    PresetButton(value: preset.face.value, unit: preset.face.unit,
+                                 mode: arranging ? (picked == preset.id ? .picked : .arranging) : .normal,
+                                 tap: { tapped(preset) },
+                                 hold: { hold(preset) },
+                                 remove: arranging ? { remove(preset) } : nil)
+                        .accessibilityLabel(arranging ? "\(preset.spoken) timer" : "Start \(preset.spoken) timer")
+                        .accessibilityIdentifier("preset-\(preset.seconds)")
+                }
+                if let onCustom, !arranging {
+                    PresetButton(value: "+", unit: "CUSTOM", mode: .normal, tap: onCustom, hold: nil, remove: nil)
+                        .accessibilityLabel("Custom timer")
+                        .accessibilityIdentifier("preset-custom")
+                }
+            }
+        }
+        .sensoryFeedback(.selection, trigger: bump)
+    }
+
+    private func tapped(_ preset: TimerPreset) {
+        guard arranging else { onStart(preset); return }
+        if picked == nil { picked = preset.id; bump += 1; return }
+        if picked == preset.id { picked = nil; return }
+        guard let from = store.presets.firstIndex(where: { $0.id == picked }),
+              let to = store.presets.firstIndex(where: { $0.id == preset.id }) else { picked = nil; return }
+        withAnimation(.snappy) {
+            let moving = store.presets.remove(at: from)
+            store.presets.insert(moving, at: to)
+        }
+        EventLog.action("tap.preset_move", ["seconds": store.presets[to].seconds, "from": from, "to": to])
+        picked = nil; bump += 1
+    }
+
+    private func hold(_ preset: TimerPreset) {
+        withAnimation { arranging = true; picked = preset.id }
+        bump += 1
+        EventLog.action("tap.presets_arrange")
+    }
+
+    private func remove(_ preset: TimerPreset) {
+        withAnimation { store.presets.removeAll { $0.id == preset.id } }
+        if picked == preset.id { picked = nil }
+        bump += 1
+    }
+}
+
 #if os(watchOS)
 /// The watch Timers screen: running timers on top, then the grid of round
 /// one-tap presets, like the built-in Timers app, plus Custom and Edit.
@@ -72,19 +148,10 @@ struct WatchTimersView: View {
                             .background(Color(white: 0.14), in: RoundedRectangle(cornerRadius: 16))
                     }
                     Text("All Timers").font(.headline).padding(.top, 2)
-                    LazyVGrid(columns: columns, spacing: 6) {
-                        ForEach(store.presets) { preset in
-                            PresetButton(value: preset.face.value, unit: preset.face.unit) {
-                                start(preset)
-                                withAnimation { proxy.scrollTo("top", anchor: .top) }
-                            }
-                            .accessibilityLabel("Start \(preset.spoken) timer")
-                            .accessibilityIdentifier("preset-\(preset.seconds)")
-                        }
-                        PresetButton(value: "+", unit: "CUSTOM") { clock.path.append("custom") }
-                            .accessibilityLabel("Custom timer")
-                            .accessibilityIdentifier("preset-custom")
-                    }
+                    PresetGrid(store: store, columns: columns, onStart: { preset in
+                        start(preset)
+                        withAnimation { proxy.scrollTo("top", anchor: .top) }
+                    }, onCustom: { clock.path.append("custom") })
                     NavigationLink(value: "presets") {
                         Label("Edit Timers", systemImage: "slider.horizontal.3").frame(maxWidth: .infinity)
                     }.padding(.top, 4)
@@ -97,32 +164,67 @@ struct WatchTimersView: View {
     private func start(_ preset: TimerPreset) {
         WKInterfaceDevice.current().play(.start)
         EventLog.action("tap.preset", ["seconds": preset.seconds])
-        let timer = ChymeTimer(label: "Timer", duration: Double(max(1, preset.seconds)),
-                               autoDismiss: preset.sound,
-                               soundName: ChymeSound.default.name,
-                               vibrationDismiss: preset.vibration)
-        Task { await clock.send(ClockCommand(action: "startTimer", timer: timer)) }
+        Task { await clock.send(ClockCommand(action: "startTimer", timer: preset.timer())) }
+    }
+}
+#endif
+
+extension TimerPreset {
+    func timer() -> ChymeTimer {
+        ChymeTimer(label: "Timer", duration: Double(max(1, seconds)), autoDismiss: sound,
+                   soundName: ChymeSound.default.name, vibrationDismiss: vibration)
     }
 }
 
+/// One round timer button. Press-and-hold starts rearranging.
 struct PresetButton: View {
+    enum Mode { case normal, arranging, picked }
     let value: String
     let unit: String
-    let action: () -> Void
+    var mode: Mode = .normal
+    let tap: () -> Void
+    var hold: (() -> Void)?
+    var remove: (() -> Void)?
+    @State private var pressed = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var ring: Color { mode == .picked ? Theme.on : (mode == .arranging ? Theme.neutral : Color.white) }
+
     var body: some View {
-        Button(action: action) {
-            ZStack {
-                Circle().fill(Theme.surface)
-                Circle().strokeBorder(Color.white, lineWidth: 3).padding(3)
-                VStack(spacing: -3) {
-                    Text(value).font(.system(size: 32, weight: .medium, design: .rounded))
-                        .minimumScaleFactor(0.5).lineLimit(1)
-                    Text(unit).font(.system(size: 12, weight: .semibold)).foregroundStyle(Color(white: 0.72))
-                }.padding(.horizontal, 12)
+        ZStack {
+            Circle().fill(Theme.surface)
+            Circle().strokeBorder(ring, style: StrokeStyle(lineWidth: mode == .picked ? 4 : 3,
+                                                            dash: mode == .arranging ? [6, 4] : []))
+                .padding(3)
+            VStack(spacing: -3) {
+                Text(value).font(.system(size: 32, weight: .medium, design: .rounded))
+                    .minimumScaleFactor(0.5).lineLimit(1)
+                Text(unit).font(.system(size: 12, weight: .semibold)).foregroundStyle(Color(white: 0.72))
+            }.padding(.horizontal, 12)
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .scaleEffect(mode == .picked ? 1.06 : (pressed ? 0.93 : 1))
+        .rotationEffect(.degrees(mode == .arranging && !reduceMotion ? 1.5 : 0))
+        .animation(mode == .arranging && !reduceMotion
+                   ? .easeInOut(duration: 0.14).repeatForever(autoreverses: true) : .easeOut(duration: 0.12), value: mode)
+        .overlay(alignment: .topLeading) {
+            if let remove {
+                Button(action: remove) {
+                    Image(systemName: "minus.circle.fill").font(.system(size: 22))
+                        .symbolRenderingMode(.palette).foregroundStyle(.white, Theme.stop)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Remove \(value) \(unit.lowercased()) timer")
+                .accessibilityIdentifier("remove-\(value)-\(unit)")
             }
-            .aspectRatio(1, contentMode: .fit)
-            .contentShape(Circle())
-        }.buttonStyle(PressableStyle())
+        }
+        .contentShape(Circle())
+        .onTapGesture(perform: tap)
+        .onLongPressGesture(minimumDuration: 0.5, perform: { hold?() }, onPressingChanged: { pressed = $0 })
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction(.default, tap)
+        .accessibilityAction(named: "Rearrange") { hold?() }
     }
 }
 
@@ -169,4 +271,3 @@ struct PresetEditView: View {
         .navigationTitle(preset.spoken)
     }
 }
-#endif
