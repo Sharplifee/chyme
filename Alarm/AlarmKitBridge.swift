@@ -13,6 +13,26 @@ enum ChymeIntentSignal {
     }
 }
 
+/// Buttons on Chymee's own "everything running" Live Activity. The system runs
+/// a LiveActivityIntent inside the app, where `handler` is set; in the widget it
+/// is nil and the intent does nothing.
+enum ChymeRunHooks {
+    @MainActor static var handler: (@MainActor @Sendable (String, UUID) async -> Void)?
+    @MainActor static func run(_ action: String, _ id: UUID) async { await handler?(action, id) }
+}
+
+struct ChymeRunIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "Timer Control"
+    @Parameter(title: "Action") var action: String
+    @Parameter(title: "Item ID") var itemID: String
+    init() {}
+    init(action: String, itemID: UUID) { self.action = action; self.itemID = itemID.uuidString }
+    func perform() async throws -> some IntentResult {
+        if let id = UUID(uuidString: itemID) { await ChymeRunHooks.run(action, id) }
+        return .result()
+    }
+}
+
 struct ChymeMetadata: AlarmMetadata {
     var id: UUID?
     init(id: UUID? = nil) { self.id = id }
@@ -108,22 +128,30 @@ enum AlarmKitBridge {
         )
     }
 
-    /// Timer: counts down `duration` from now, then alerts.
+    /// Timer: rings `duration` from now. Scheduled as a one-shot alarm at a fixed
+    /// moment, with no system countdown: a system countdown gets its own Live
+    /// Activity per timer, and the Dynamic Island can then show only one of them.
+    /// Chymee draws every running timer and the stopwatch in its own single Live
+    /// Activity instead, and pauses by cancelling and re-scheduling.
     static func scheduleCountdown(id: UUID,
                                   duration: TimeInterval,
                                   label: String,
                                   sound: String,
                                   cutoffSeconds: Int = 0) async throws {
-        // postAlert is the "repeat/snooze" countdown. If the user asked us to stop
-        // ringing after N seconds, a 5-minute snooze would resurrect the alert
-        // after we silenced it. Cap it at the cutoff (min 1s) when a cutoff exists.
-        let post: TimeInterval = cutoffSeconds > 0 ? TimeInterval(max(1, cutoffSeconds)) : 5 * 60
+        let alert = AlarmPresentation.Alert(
+            title: LocalizedStringResource(stringLiteral: label),
+            stopButton: AlarmButton(text: "Stop", textColor: .white, systemImageName: "stop.circle"),
+            secondaryButton: nil,
+            secondaryButtonBehavior: nil
+        )
+        let attributes = AlarmAttributes(presentation: AlarmPresentation(alert: alert),
+                                         metadata: ChymeMetadata(id: id), tintColor: Color.white)
         let config = AlarmManager.AlarmConfiguration(
-            countdownDuration: Alarm.CountdownDuration(preAlert: duration, postAlert: post),
-            schedule: nil,
-            attributes: attributes(id: id, title: label),
+            countdownDuration: nil,
+            schedule: .fixed(Date.now.addingTimeInterval(max(1, duration))),
+            attributes: attributes,
             stopIntent: ChymeStopIntent(alarmID: id),
-            secondaryIntent: ChymeSnoozeIntent(alarmID: id),
+            secondaryIntent: nil,
             sound: ChymeSound.resolved(sound) == "System" ? .default : .named(ChymeSound.resolved(sound).lowercased() + ".wav")
         )
         _ = try await AlarmManager.shared.schedule(id: id, configuration: config)

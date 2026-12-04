@@ -46,6 +46,16 @@ public final class AlarmEngine: ObservableObject {
             return AlertPlan(label: "Chymee", sound: fallback, vibration: store.defaultVibrationDismiss ?? fallback, soundName: "System")
         }
         purgeOrphanedSystemAlarms()
+        // Pause / resume / cancel buttons on the Dynamic Island and Lock Screen.
+        ChymeRunHooks.handler = { action, id in
+            EventLog.action("ios.island.tap", ["action": action, "id": id.uuidString])
+            switch action {
+            case "pause": _ = await AlarmEngine.shared.perform(ClockCommand(action: "pauseTimer", id: id))
+            case "resume": _ = await AlarmEngine.shared.perform(ClockCommand(action: "resumeTimer", id: id))
+            case "cancel": _ = await AlarmEngine.shared.perform(ClockCommand(action: "cancelTimer", id: id))
+            default: break
+            }
+        }
         intentObserver = NotificationCenter.default.addObserver(forName: ChymeIntentSignal.name, object: nil, queue: .main) { note in
             guard let action = note.userInfo?["action"] as? String,
                   let id = (note.userInfo?["id"] as? String).flatMap(UUID.init(uuidString:)) else { return }
@@ -76,6 +86,15 @@ public final class AlarmEngine: ObservableObject {
         KeepAlive.shared.update(needed: needsKeepAlive)
         AutoDismissWatcher.shared.refresh()
         onChange?(snapshot)
+        #if os(iOS) && canImport(ActivityKit)
+        RunActivityController.shared.sync(timers: timers)
+        #endif
+    }
+    /// The stopwatch changed (it lives in its own screen): refresh the Dynamic Island.
+    public func stopwatchChanged() {
+        #if os(iOS) && canImport(ActivityKit)
+        RunActivityController.shared.sync(timers: timers)
+        #endif
     }
     /// A Lock Screen or Dynamic Island button acted on one of our alerts.
     /// If that item lives on both devices, do the same on the watch.
@@ -183,16 +202,28 @@ public final class AlarmEngine: ObservableObject {
                 // Already in the requested state (the watch and iPhone crossed): nothing to do.
                 if (command.action == "pauseTimer") == timers[index].isPaused { break }
                 #if canImport(AlarmKit)
+                let timer = timers[index]
+                let system = (try? AlarmManager.shared.alarms)?.first { $0.id == id }
                 if command.action == "pauseTimer" {
-                    try AlarmManager.shared.pause(id: id)
-                    timers[index].pausedRemaining = timers[index].remaining()
+                    // Older builds' timers are system countdowns and can pause in place;
+                    // current ones are one-shot alarms, so pausing removes the alarm.
+                    if system?.countdownDuration?.preAlert != nil { try AlarmManager.shared.pause(id: id) }
+                    else if system != nil { try AlarmManager.shared.cancel(id: id) }
+                    timers[index].pausedRemaining = timer.remaining()
                     timers[index].endsAt = nil
                 } else {
-                    let remaining = timers[index].remaining()
-                    try AlarmManager.shared.resume(id: id)
+                    let remaining = max(1, timer.remaining())
+                    if system?.state == .paused { try AlarmManager.shared.resume(id: id) }
+                    else {
+                        if system != nil { try? AlarmManager.shared.cancel(id: id) }
+                        try await AlarmKitBridge.scheduleCountdown(id: id, duration: remaining, label: timer.label, sound: timer.soundName,
+                                                                   cutoffSeconds: AutoDismiss.earlier(timer.autoDismiss, timer.vibration).seconds)
+                    }
                     timers[index].endsAt = .now.addingTimeInterval(remaining)
                     timers[index].pausedRemaining = nil
                 }
+                EventLog.action(command.action == "pauseTimer" ? "ios.timer.pause" : "ios.timer.resume",
+                                ["id": id.uuidString, "remaining": Int(timer.remaining()), "remote": remote])
                 #endif
                 mirror(ClockCommand(action: command.action, id: id), when: timers[index].isLinked, origin: command)
             case "stopAlert":
@@ -279,7 +310,8 @@ public final class AlarmEngine: ObservableObject {
         }
         let ids = Set(current.map(\.id))
         SilentStopper.purge(existing: ids)
-        timers.removeAll { !ids.contains($0.id) }
+        // A paused timer has no system alarm (pausing removes it); keep it.
+        timers.removeAll { !ids.contains($0.id) && !$0.isPaused }
         // A one-shot alarm disappears from AlarmKit once it has rung (or been
         // auto-stopped); mirror that in the UI so the toggle doesn't lie.
         for index in alarms.indices where alarms[index].isEnabled && !ids.contains(alarms[index].id) {

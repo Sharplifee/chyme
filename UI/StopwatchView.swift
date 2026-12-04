@@ -108,6 +108,8 @@ struct StopwatchView: View {
         if let data = try? JSONEncoder().encode(state) { UserDefaults.standard.set(data, forKey: "stopwatch.v2") }
         #if os(watchOS)
         WatchEngine.shared.refreshComplications()   // the watch face shows the running stopwatch
+        #else
+        AlarmEngine.shared.stopwatchChanged()       // the Dynamic Island shows the running stopwatch
         #endif
     }
     private func toggle() async {

@@ -78,5 +78,10 @@ struct ClockActivityTime: View {
         }
     }
 }
-@main struct ChymeWidgetBundle: WidgetBundle { var body: some Widget { ChymeAlarmLiveActivity() } }
+@main struct ChymeWidgetBundle: WidgetBundle {
+    var body: some Widget {
+        ChymeRunLiveActivity()
+        ChymeAlarmLiveActivity()
+    }
+}
 #endif

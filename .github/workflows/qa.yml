@@ -32,7 +32,7 @@ jobs:
       - run: xcodegen generate --spec project-qa.yml
       - name: iPhone auto-stop tests
         run: |
-          UDID=$(xcrun simctl list devices available | sed -n '/-- iOS/,/^-- /p' | grep iPhone | grep -oE '[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}' | head -1)
+          UDID=$(xcrun simctl list devices available | sed -n '/-- iOS/,/^-- /p' | grep -E 'iPhone [0-9]+ Pro \(' | grep -oE '[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}' | head -1)
           xcodebuild test -project ChymeQA.xcodeproj -scheme ChymeQA \
             -destination "platform=iOS Simulator,id=$UDID" \
             -derivedDataPath $RUNNER_TEMP/dd -resultBundlePath $RUNNER_TEMP/phone.xcresult \

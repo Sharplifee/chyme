@@ -40,6 +40,27 @@ final class ClockController: ObservableObject {
             arguments.firstIndex(of: flag).flatMap { arguments.indices.contains($0 + 1) ? Double(arguments[$0 + 1]) : nil }
         }
         if let seconds = number("--qa-seconds") { tab = "timers"; suggestedDuration = Int(seconds) }
+        // Several timers at once (seconds, comma separated), and optionally a running stopwatch,
+        // to exercise the Dynamic Island with more than one thing running.
+        if let index = arguments.firstIndex(of: "--qa-timers"), arguments.indices.contains(index + 1) {
+            let list = arguments[index + 1].split(separator: ",").compactMap { Double($0) }
+            #if os(iOS)
+            if arguments.contains("--qa-stopwatch") {
+                var watch = StopwatchState(); watch.start(at: .now.addingTimeInterval(-75))
+                if let data = try? JSONEncoder().encode(watch) { UserDefaults.standard.set(data, forKey: "stopwatch.v2") }
+            }
+            #endif
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(1))
+                for (n, seconds) in list.enumerated() {
+                    await self?.send(ClockCommand(action: "startTimer",
+                        timer: ChymeTimer(label: "QA \(n + 1)", duration: seconds, autoDismiss: .threeSeconds)))
+                }
+                #if os(iOS)
+                AlarmEngine.shared.stopwatchChanged()
+                #endif
+            }
+        }
         if let duration = number("--qa-timer") {
             let cutoff = Int(number("--qa-cutoff") ?? 3)
             let buzz = number("--qa-vibration").map { AutoDismiss(seconds: Int($0)) }

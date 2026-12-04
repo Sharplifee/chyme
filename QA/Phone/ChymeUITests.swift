@@ -62,4 +62,39 @@ final class ChymeUITests: XCTestCase {
         XCTAssertLessThan(ran, 7.5, "vibration ran \(ran)s past the sound, expected about 5s")
         sleep(4)   // let the event log upload
     }
+
+    /// Dynamic Island: one timer sits on the left only; three timers and the stopwatch fill all four corners.
+    private func island(_ args: [String], name: String, expand: Bool) {
+        let app = XCUIApplication()
+        app.launchArguments = ["--qa-reset", "--qa-screen", "timers"] + args
+        app.launch()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for _ in 0..<3 {
+            for label in ["Allow", "Continue", "OK"] {
+                let button = springboard.buttons[label]
+                if button.waitForExistence(timeout: 3) { button.tap() }
+            }
+        }
+        sleep(6)
+        XCUIDevice.shared.press(.home)
+        sleep(3)
+        let compact = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        compact.name = name + "-compact"; compact.lifetime = .keepAlways; add(compact)
+        guard expand else { return }
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.03)).press(forDuration: 1.2)
+        sleep(2)
+        let expanded = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        expanded.name = name + "-expanded"; expanded.lifetime = .keepAlways; add(expanded)
+        let pause = springboard.buttons["Pause QA 1"]
+        print("QA-ISLAND pause button found: \(pause.exists)")
+        if pause.exists {
+            pause.tap(); sleep(3)
+            let paused = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            paused.name = name + "-after-pause"; paused.lifetime = .keepAlways; add(paused)
+        }
+        app.activate()
+        sleep(4)   // let the event log upload
+    }
+    func test4_IslandOneItem() { island(["--qa-timers", "555"], name: "island-1", expand: false) }
+    func test5_IslandFourItems() { island(["--qa-timers", "555,1500,4500", "--qa-stopwatch"], name: "island-4", expand: true) }
 }
