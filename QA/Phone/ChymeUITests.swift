@@ -86,9 +86,13 @@ final class ChymeUITests: XCTestCase {
         let expanded = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         expanded.name = name + "-expanded"; expanded.lifetime = .keepAlways; add(expanded)
         let pause = springboard.buttons["Pause QA 1"]
+        let rows = ["QA 1", "QA 2", "QA 3", "Stopwatch"].map { springboard.staticTexts[$0].exists }
+        print("QA-ISLAND expanded rows visible: \(rows)")
         print("QA-ISLAND pause button found: \(pause.exists)")
         if pause.exists {
             pause.tap(); sleep(3)
+            springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.03)).press(forDuration: 1.2)
+            sleep(2)
             let paused = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
             paused.name = name + "-after-pause"; paused.lifetime = .keepAlways; add(paused)
         }
@@ -96,5 +100,6 @@ final class ChymeUITests: XCTestCase {
         sleep(4)   // let the event log upload
     }
     func test4_IslandOneItem() { island(["--qa-timers", "555"], name: "island-1", expand: false) }
+    func test4b_IslandOneItemSplit() { island(["--qa-timers", "555", "--qa-split"], name: "island-1-split", expand: false) }
     func test5_IslandFourItems() { island(["--qa-timers", "555,1500,4500", "--qa-stopwatch"], name: "island-4", expand: true) }
 }

@@ -24,10 +24,19 @@ struct ChymeRunLiveActivity: Widget {
                     RunList(state: state, big: false)
                 }
             } compactLeading: {
+                if state.items.count == 1, state.split == true, let only = state.items.first {
+                    Image(systemName: only.kind == .timer ? "timer" : "stopwatch")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(only.isPaused ? Color.gray : Color.white)
+                } else {
                 RunCompactSide(items: Array(state.items.prefix(2)), measuredAt: state.measuredAt,
                                stacked: state.items.count >= 2, side: .leading)
+                }
             } compactTrailing: {
-                if state.items.count > 2 {
+                if state.items.count == 1, state.split == true, let only = state.items.first {
+                    RunTime(item: only, measuredAt: state.measuredAt, size: 15)
+                        .foregroundStyle(only.isPaused ? Color.gray : Color.white)
+                } else if state.items.count > 2 {
                     RunCompactSide(items: Array(state.items.dropFirst(2).prefix(2)), measuredAt: state.measuredAt,
                                    stacked: true, side: .trailing)
                 } else {
@@ -124,9 +133,9 @@ struct RunList: View {
     let state: ChymeRunAttributes.ContentState
     let big: Bool
     var body: some View {
-        VStack(spacing: big ? 8 : 4) {
+        VStack(spacing: big ? 8 : 2) {
             ForEach(state.items, id: \.id) { RunListRow(item: $0, measuredAt: state.measuredAt, big: big) }
-            if state.more > 0 {
+            if state.more > 0 && big {
                 Text("+\(state.more) more running").font(.caption2).foregroundStyle(.gray)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -148,13 +157,13 @@ struct RunListRow: View {
                 .font(.system(size: big ? 15 : 13, weight: .medium))
                 .foregroundStyle(.gray).lineLimit(1)
             Spacer(minLength: 4)
-            RunTime(item: item, measuredAt: measuredAt, size: big ? 24 : 20)
+            RunTime(item: item, measuredAt: measuredAt, size: big ? 24 : 17)
                 .foregroundStyle(item.isPaused ? Color.gray : Color.white)
             if item.kind == .timer {
                 Button(intent: ChymeRunIntent(action: item.isPaused ? "resume" : "pause", itemID: item.id)) {
                     Image(systemName: item.isPaused ? "play.fill" : "pause.fill")
-                        .font(.system(size: 12, weight: .bold))
-                        .frame(width: 30, height: 30)
+                        .font(.system(size: big ? 12 : 10, weight: .bold))
+                        .frame(width: big ? 30 : 24, height: big ? 30 : 24)
                         .background(Circle().fill(item.isPaused ? Color.green.opacity(0.35) : Color.white.opacity(0.18)))
                         .foregroundStyle(item.isPaused ? Color.green : Color.white)
                 }
@@ -162,8 +171,8 @@ struct RunListRow: View {
                 .accessibilityLabel(item.isPaused ? "Resume \(item.label)" : "Pause \(item.label)")
                 Button(intent: ChymeRunIntent(action: "cancel", itemID: item.id)) {
                     Image(systemName: "xmark")
-                        .font(.system(size: 12, weight: .bold))
-                        .frame(width: 30, height: 30)
+                        .font(.system(size: big ? 12 : 10, weight: .bold))
+                        .frame(width: big ? 30 : 24, height: big ? 30 : 24)
                         .background(Circle().fill(Color.red.opacity(0.3)))
                         .foregroundStyle(Color.red)
                 }
@@ -172,8 +181,8 @@ struct RunListRow: View {
             } else {
                 Link(destination: URL(string: "chymee://stopwatch")!) {
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 12, weight: .bold))
-                        .frame(width: 30, height: 30)
+                        .font(.system(size: big ? 12 : 10, weight: .bold))
+                        .frame(width: big ? 30 : 24, height: big ? 30 : 24)
                         .background(Circle().fill(Color.white.opacity(0.18)))
                         .foregroundStyle(.white)
                 }

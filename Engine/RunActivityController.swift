@@ -61,7 +61,10 @@ final class RunActivityController {
             }
             return
         }
-        let state = ChymeRunAttributes.ContentState(items: shown, more: max(0, all.count - 4), measuredAt: now)
+        var state = ChymeRunAttributes.ContentState(items: shown, more: max(0, all.count - 4), measuredAt: now)
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--qa-split") { state.split = true }
+        #endif
         scheduleRemeasure(shown, timers: timers, now: now)
         // Nothing the island draws changed: leave it alone.
         if let lastState, lastState.items == state.items, lastState.more == state.more, !activities.isEmpty { return }

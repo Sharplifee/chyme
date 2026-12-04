@@ -33,8 +33,10 @@ public struct ChymeRunAttributes: ActivityAttributes {
         public var more: Int
         /// When the text widths were last chosen (a width depends on how many digits the time has).
         public var measuredAt: Date
-        public init(items: [Item], more: Int, measuredAt: Date) {
-            self.items = items; self.more = more; self.measuredAt = measuredAt
+        /// One item only: symbol on the left of the camera, time on the right (instead of both on the left).
+        public var split: Bool?
+        public init(items: [Item], more: Int, measuredAt: Date, split: Bool? = nil) {
+            self.items = items; self.more = more; self.measuredAt = measuredAt; self.split = split
         }
     }
     public init() {}
