@@ -201,6 +201,21 @@ final class WatchEngine: NSObject, ObservableObject {
             if cancelled.count > 60 { cancelled.removeFirst(30) }
             if !remote && wasLinked { ChymeConnectivity.shared.sendLinked(ClockCommand(action: "cancelTimer", id: id)) }
             EventLog.action("watch.timer.cancel", ["id": id.uuidString, "linked": wasLinked, "remote": remote])
+        case "updateTimer":
+            // Change a running or paused timer's name, sound or stop times without restarting it.
+            guard let change = command.timer, let index = timers.firstIndex(where: { $0.id == change.id }) else {
+                if remote { break }
+                return invalid()
+            }
+            timers[index].label = change.label.isEmpty ? timers[index].label : change.label
+            timers[index].soundName = ChymeSound.resolved(change.soundName)
+            timers[index].autoDismiss = change.autoDismiss
+            timers[index].vibrationDismiss = change.vibrationDismiss
+            if !remote && timers[index].isLinked {
+                ChymeConnectivity.shared.sendLinked(ClockCommand(action: "updateTimer", timer: timers[index]))
+            }
+            EventLog.action("watch.timer.edit", ["id": change.id.uuidString, "cutoff": change.autoDismiss.seconds,
+                                                 "vibration": timers[index].vibration.seconds, "remote": remote])
         case "pauseTimer", "resumeTimer":
             guard let id = command.id else { return invalid() }
             guard let index = timers.firstIndex(where: { $0.id == id }) else {

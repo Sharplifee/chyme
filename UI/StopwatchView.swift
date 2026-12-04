@@ -9,6 +9,7 @@ struct StopwatchView: View {
         return value
     }()
     @State private var preset = 0
+    @State private var alertEdits = 0
     @State private var showPreset = false
     @AppStorage("stopwatch.alertEnabled") private var alertEnabled = false
     @AppStorage("stopwatch.alertSeconds") private var alertSeconds = 600
@@ -50,7 +51,7 @@ struct StopwatchView: View {
                     ClockAction(title: state.running ? "Stop" : "Start", symbol: state.running ? "pause.fill" : "play.fill", color: state.running ? .red : .green) {
                         Task { await toggle() }
                     }
-                }.disabled(clock.busy)
+                }
                 if !state.running && state.alertID != nil {
                     Text("Stopwatch paused. Its alert is still scheduled. Tap Reset to clear it.")
                         .font(.footnote).foregroundStyle(.secondary)
@@ -82,6 +83,12 @@ struct StopwatchView: View {
                 .frame(maxWidth: .infinity)
         }
         .navigationTitle("Stopwatch")
+        // Alert settings stay editable while the stopwatch runs: a change re-arms the alert.
+        .onChange(of: alertEnabled) { _, _ in alertChanged() }
+        .onChange(of: alertSeconds) { _, _ in alertChanged() }
+        .onChange(of: alertDismissSeconds) { _, _ in alertChanged() }
+        .onChange(of: alertSound) { _, _ in alertChanged() }
+        .onChange(of: alertVibrationSeconds) { _, _ in alertChanged() }
         .sheet(isPresented: $showPreset) {
             NavigationStack {
                 Form {
@@ -99,10 +106,40 @@ struct StopwatchView: View {
             Toggle("Alert at a Time", isOn: $alertEnabled).tint(Theme.on)
             if alertEnabled {
                 DurationPicker(seconds: $alertSeconds)
-                NavigationLink { SoundPickerView(selection: $alertSound) } label: { LabeledContent("Sound", value: alertSound) }
+                if state.running && Double(alertSeconds) <= state.value() {
+                    Text("That time has already passed on this run. Pick a later time, or it will apply the next time you start.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                NavigationLink { SoundPickerView(selection: $alertSound) } label: { LabeledContent("Sound", value: alertSound).fullRowTap() }
                 StopTimeRows(sound: dismissBinding, vibration: vibrationBinding)
             }
-        }.disabled(state.running || clock.busy)
+        }
+    }
+    /// Wait until the wheel stops moving, then replace the scheduled alert.
+    private func alertChanged() {
+        alertEdits += 1
+        let edit = alertEdits
+        Task {
+            try? await Task.sleep(for: .milliseconds(700))
+            guard edit == alertEdits, state.running else { return }
+            await rearmAlert()
+        }
+    }
+    private func rearmAlert() async {
+        if let id = state.alertID {
+            guard await clock.send(ClockCommand(action: "cancelTimer", id: id)) else { return }
+            state.alertID = nil
+        }
+        if alertEnabled {
+            let remaining = Double(alertSeconds) - state.value()
+            if remaining >= 1 {
+                let timer = ChymeTimer(label: "Stopwatch", duration: remaining, autoDismiss: alertDismiss, soundName: alertSound,
+                                       vibrationDismiss: vibrationBinding.wrappedValue)
+                if await clock.send(ClockCommand(action: "startTimer", timer: timer)) { state.alertID = timer.id }
+            }
+        }
+        EventLog.action("tap.stopwatch_alert_edit", ["enabled": alertEnabled, "at": alertSeconds, "armed": state.alertID != nil])
+        save()
     }
     private func save() {
         if let data = try? JSONEncoder().encode(state) { UserDefaults.standard.set(data, forKey: "stopwatch.v2") }

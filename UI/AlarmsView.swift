@@ -33,7 +33,7 @@ struct AlarmsView: View {
                     Toggle("Enable \(alarm.label)", isOn: Binding(get: { alarm.isEnabled }, set: { value in
                         var changed = alarm; changed.isEnabled = value
                         Task { await clock.send(ClockCommand(action: "saveAlarm", alarm: changed)) }
-                    })).labelsHidden().tint(Theme.on).disabled(clock.busy)
+                    })).labelsHidden().tint(Theme.on)
                 }
                 .padding(.vertical, 8)
                 .swipeActions { Button("Delete", role: .destructive) { deleting = alarm } }
@@ -66,12 +66,7 @@ struct AlarmEditor: View {
         Form {
             Section {
                 #if os(watchOS)
-                Picker("Hour", selection: Binding(get: { alarm.hour }, set: { alarm.minuteOfDay = $0 * 60 + alarm.minute })) {
-                    ForEach(0..<24, id: \.self) { Text(ClockText.hourLabel($0)).tag($0) }
-                }
-                Picker("Minute", selection: Binding(get: { alarm.minute }, set: { alarm.minuteOfDay = alarm.hour * 60 + $0 })) {
-                    ForEach(0..<60, id: \.self) { Text(String(format: "%02d", $0)).tag($0) }
-                }
+                CrownTimePicker(minuteOfDay: $alarm.minuteOfDay)
                 #else
                 DatePicker("Time", selection: time, displayedComponents: .hourAndMinute).datePickerStyle(.wheel).labelsHidden()
                 #endif
@@ -79,10 +74,10 @@ struct AlarmEditor: View {
             Section {
                 TextField("Label", text: $alarm.label)
                 NavigationLink { RepeatPicker(days: $alarm.repeatDays) } label: {
-                    LabeledContent("Repeat", value: ClockText.repeatLabel(alarm.repeatDays))
+                    LabeledContent("Repeat", value: ClockText.repeatLabel(alarm.repeatDays)).fullRowTap()
                 }
                 NavigationLink { SoundPickerView(selection: $alarm.soundName) } label: {
-                    LabeledContent("Sound", value: ChymeSound.resolved(alarm.soundName))
+                    LabeledContent("Sound", value: ChymeSound.resolved(alarm.soundName)).fullRowTap()
                 }
                 Toggle("Snooze", isOn: $alarm.snoozeEnabled).tint(Theme.on)
                 StopTimeRows(sound: $alarm.autoDismiss, vibration: $alarm.vibrationDismiss)
@@ -102,7 +97,7 @@ struct AlarmEditor: View {
                     alarm.label = alarm.label.trimmingCharacters(in: .whitespacesAndNewlines)
                     if alarm.label.isEmpty { alarm.label = "Alarm" }
                     Task { if await clock.send(ClockCommand(action: "saveAlarm", alarm: alarm)) { dismiss() } }
-                }.disabled(clock.busy)
+                }
             }
         }
         .alert("Couldn’t Save Alarm", isPresented: Binding(get: { clock.error != nil }, set: { if !$0 { clock.error = nil } })) {

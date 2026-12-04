@@ -75,10 +75,24 @@ final class ClockController: ObservableObject {
     private func accept(_ value: ClockSnapshot) {
         snapshot = value; lastSync = value.date
     }
+    private var pending = 0
+    private var last: Task<Bool, Never>?
+    /// Every tap is carried out, in order. (It used to drop a tap that arrived
+    /// while an earlier change was still being saved, which made buttons feel dead.)
     @discardableResult func send(_ command: ClockCommand) async -> Bool {
-        guard !busy else { return false }
-        busy = true
-        defer { busy = false }
+        let previous = last
+        pending += 1; busy = true
+        let task = Task { @MainActor [weak self] () -> Bool in
+            _ = await previous?.value
+            guard let self else { return false }
+            return await self.run(command)
+        }
+        last = task
+        let result = await task.value
+        pending -= 1; busy = pending > 0
+        return result
+    }
+    private func run(_ command: ClockCommand) async -> Bool {
         #if os(watchOS)
         let reply = await WatchEngine.shared.perform(command)
         #else

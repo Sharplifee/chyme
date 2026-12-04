@@ -102,4 +102,59 @@ final class ChymeUITests: XCTestCase {
     func test4_IslandOneItem() { island(["--qa-timers", "555"], name: "island-1", expand: false) }
     func test4b_IslandOneItemSplit() { island(["--qa-timers", "555", "--qa-split"], name: "island-1-split", expand: false) }
     func test5_IslandFourItems() { island(["--qa-timers", "555,1500,4500", "--qa-stopwatch"], name: "island-4", expand: true) }
+
+    private func allow() {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for _ in 0..<3 {
+            for label in ["Allow", "Continue", "OK"] {
+                let button = springboard.buttons[label]
+                if button.waitForExistence(timeout: 3) { button.tap() }
+            }
+        }
+    }
+
+    /// While the stopwatch runs, its alert settings can be switched and changed.
+    func test6_StopwatchAlertEditableWhileRunning() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--qa-reset", "--qa-screen", "stopwatch", "--qa-timers", "", "--qa-stopwatch"]
+        app.launch(); allow()
+        XCTAssertTrue(app.buttons["Stop"].waitForExistence(timeout: 15), "stopwatch not running")
+        app.buttons["Stopwatch Alert"].firstMatch.tap()
+        let toggle = app.switches["Alert at a Time"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5), "alert switch missing")
+        XCTAssertTrue(toggle.isEnabled, "alert switch is locked while running")
+        toggle.switches.firstMatch.exists ? toggle.switches.firstMatch.tap() : toggle.tap()
+        sleep(2)
+        print("QA-STOPWATCH switch value after tap: \(toggle.value ?? "?")")
+        XCTAssertEqual(toggle.value as? String, "1", "switch did not turn on with one tap")
+        let wheel = app.pickers["duration-wheel"].firstMatch
+        XCTAssertTrue(wheel.waitForExistence(timeout: 5), "alert time wheel missing")
+        XCTAssertTrue(wheel.isEnabled, "alert time wheel is locked while running")
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "stopwatch-alert-running"; shot.lifetime = .keepAlways; add(shot)
+        sleep(4)   // the alert is re-armed and logged
+    }
+
+    /// A running timer's sound and stop times can be changed without restarting it.
+    func test7_EditRunningTimer() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--qa-reset", "--qa-screen", "timers", "--qa-timers", "600"]
+        app.launch(); allow()
+        let edit = app.buttons["timer-edit"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 20), "no Edit on the running timer")
+        edit.tap()
+        XCTAssertTrue(app.navigationBars["Edit Timer"].waitForExistence(timeout: 5), "edit sheet did not open")
+        app.buttons["stop-sound-row"].firstMatch.tap()
+        sleep(1)
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "edit-timer-stop-sound"; shot.lifetime = .keepAlways; add(shot)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        sleep(1)
+        app.buttons["timer-edit-save"].tap()
+        let closed = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.navigationBars["Edit Timer"])
+        wait(for: [closed], timeout: 8)
+        XCTAssertTrue(app.staticTexts["timer-remaining"].exists, "timer stopped after editing")
+        sleep(4)
+    }
 }
+

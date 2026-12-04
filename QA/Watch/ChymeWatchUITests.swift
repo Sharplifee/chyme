@@ -156,4 +156,21 @@ final class ChymeWatchUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["preset-60"].waitForExistence(timeout: 30), "did not open on Timers")
     }
+
+    /// A finger drag on a box moves its number (not only the Crown), and only that number.
+    func test10_DragMovesNumber() {
+        let app = launch(["--qa-screen", "timers", "--qa-seconds", "300"])
+        func cell(_ index: Int) -> XCUIElement { app.descendants(matching: .any)["crown-\(index)"] }
+        func values() -> [String] { (0..<3).map { (cell($0).value as? String) ?? "?" } }
+        XCTAssertTrue(cell(1).waitForExistence(timeout: 30), "custom timer page did not open")
+        let before = values()
+        let start = cell(1).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -60)))
+        sleep(1)
+        let after = values()
+        print("QA-DRAG minutes \(before) -> \(after)")
+        XCTAssertGreaterThan(Int(after[1]) ?? 0, Int(before[1]) ?? 0, "drag up did not raise minutes: \(before) -> \(after)")
+        XCTAssertEqual(after[0], before[0]); XCTAssertEqual(after[2], before[2])
+    }
 }
+

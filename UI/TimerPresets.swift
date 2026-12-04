@@ -218,9 +218,16 @@ struct PresetButton: View {
                 .accessibilityIdentifier("remove-\(value)-\(unit)")
             }
         }
-        .contentShape(Circle())
-        .onTapGesture(perform: tap)
-        .onLongPressGesture(minimumDuration: 0.5, perform: { hold?() }, onPressingChanged: { pressed = $0 })
+        // The whole square around the circle is the target, and one gesture decides
+        // tap vs hold: a separate tap and long-press recognizer fought each other and
+        // swallowed many taps.
+        .contentShape(Rectangle())
+        .gesture(
+            LongPressGesture(minimumDuration: 0.5, maximumDistance: 30)
+                .onEnded { _ in pressed = false; hold?() }
+                .exclusively(before: TapGesture().onEnded { pressed = false; tap() })
+        )
+
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityAction(.default, tap)

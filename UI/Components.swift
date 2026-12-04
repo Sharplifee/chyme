@@ -3,30 +3,90 @@ import SwiftUI
 struct DurationPicker: View {
     @Binding var seconds: Int
     var maximumHours: Int = 23
-    private func part(_ divisor: Int, modulus: Int) -> Binding<Int> {
-        Binding(get: { seconds / divisor % modulus }, set: { seconds += ($0 - seconds / divisor % modulus) * divisor })
-    }
     var body: some View {
         #if os(watchOS)
         CrownDurationPicker(seconds: $seconds, maximumHours: maximumHours)
         #else
-        HStack(spacing: 0) {
-            column("Hours", short: "hr", value: part(3600, modulus: maximumHours + 1), range: 0..<(maximumHours + 1))
-            column("Minutes", short: "min", value: part(60, modulus: 60), range: 0..<60)
-            column("Seconds", short: "sec", value: part(1, modulus: 60), range: 0..<60)
-        }
-        .frame(height: 170)
+        WheelDurationPicker(seconds: $seconds, maximumHours: maximumHours)
+            .frame(height: 190)
         #endif
     }
-    private func column(_ title: String, short: String, value: Binding<Int>, range: Range<Int>) -> some View {
-        VStack(spacing: 0) {
-            Picker(title, selection: value) { ForEach(range, id: \.self) { Text("\($0)").tag($0) } }
-                .pickerStyle(.wheel).labelsHidden()
-                .accessibilityLabel(title)
-            Text(short).font(.caption).foregroundStyle(.secondary)
-        }.frame(maxWidth: .infinity)
+}
+
+#if os(iOS)
+import UIKit
+/// Hours, minutes and seconds as ONE system wheel with three columns.
+///
+/// Three SwiftUI wheel pickers side by side overlap each other's touch areas,
+/// so a swipe often moved the wrong column or nothing at all, and inside a
+/// scrolling page the page stole the swipe unless it was fast enough. One
+/// UIPickerView owns the whole width: every column is a full third of it, the
+/// whole height is draggable, and the page never takes the swipe.
+struct WheelDurationPicker: UIViewRepresentable {
+    @Binding var seconds: Int
+    var maximumHours: Int
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIView(context: Context) -> UIPickerView {
+        let picker = UIPickerView()
+        picker.dataSource = context.coordinator
+        picker.delegate = context.coordinator
+        picker.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        picker.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        picker.accessibilityIdentifier = "duration-wheel"
+        context.coordinator.select(picker, animated: false)
+        return picker
+    }
+
+    func updateUIView(_ picker: UIPickerView, context: Context) {
+        context.coordinator.parent = self
+        context.coordinator.select(picker, animated: true)
+    }
+
+    final class Coordinator: NSObject, UIPickerViewDataSource, UIPickerViewDelegate {
+        var parent: WheelDurationPicker
+        init(_ parent: WheelDurationPicker) { self.parent = parent }
+        private let units = ["hr", "min", "sec"]
+        private let names = ["Hours", "Minutes", "Seconds"]
+
+        func values(_ total: Int) -> [Int] {
+            [min(parent.maximumHours, total / 3600), total / 60 % 60, total % 60]
+        }
+        func select(_ picker: UIPickerView, animated: Bool) {
+            for (column, value) in values(parent.seconds).enumerated()
+            where picker.selectedRow(inComponent: column) != value {
+                picker.selectRow(value, inComponent: column, animated: animated)
+            }
+        }
+        func numberOfComponents(in pickerView: UIPickerView) -> Int { 3 }
+        func pickerView(_ pickerView: UIPickerView, numberOfRowsInComponent component: Int) -> Int {
+            component == 0 ? parent.maximumHours + 1 : 60
+        }
+        func pickerView(_ pickerView: UIPickerView, widthForComponent component: Int) -> CGFloat {
+            100
+        }
+        func pickerView(_ pickerView: UIPickerView, rowHeightForComponent component: Int) -> CGFloat { 40 }
+        func pickerView(_ pickerView: UIPickerView, viewForRow row: Int, forComponent component: Int,
+                        reusing view: UIView?) -> UIView {
+            let label = (view as? UILabel) ?? UILabel()
+            let text = NSMutableAttributedString(string: "\(row)", attributes: [
+                .font: UIFont.monospacedDigitSystemFont(ofSize: 26, weight: .regular), .foregroundColor: UIColor.white])
+            text.append(NSAttributedString(string: " " + units[component], attributes: [
+                .font: UIFont.systemFont(ofSize: 15, weight: .semibold), .foregroundColor: UIColor.lightGray]))
+            label.attributedText = text
+            label.textAlignment = .center
+            label.accessibilityLabel = "\(row) \(names[component])"
+            return label
+        }
+        func pickerView(_ pickerView: UIPickerView, didSelectRow row: Int, inComponent component: Int) {
+            let parts = (0..<3).map { pickerView.selectedRow(inComponent: $0) }
+            let total = parts[0] * 3600 + parts[1] * 60 + parts[2]
+            if total != parent.seconds { parent.seconds = total }
+        }
     }
 }
+#endif
 
 struct ClockAction: View {
     let title: String
@@ -151,12 +211,19 @@ struct StopTimeRows: View {
     }
     var body: some View {
         NavigationLink { AutoDismissPickerView(kind: .sound, selection: $sound) } label: {
-            LabeledContent("Stop Sound After", value: sound.label)
+            LabeledContent("Stop Sound After", value: sound.label).fullRowTap()
         }.accessibilityIdentifier("stop-sound-row")
         NavigationLink {
             AutoDismissPickerView(kind: .vibration, selection: vibrationValue, sameAsSound: sameAsSound, soundStop: sound)
         } label: {
-            LabeledContent("Stop Vibration After", value: vibration.map(\.label) ?? "Same as Sound")
+            LabeledContent("Stop Vibration After", value: vibration.map(\.label) ?? "Same as Sound").fullRowTap()
         }.accessibilityIdentifier("stop-vibration-row")
+    }
+}
+
+extension View {
+    /// The whole row is the button, not just the words on it.
+    func fullRowTap(minHeight: CGFloat = 44) -> some View {
+        frame(maxWidth: .infinity, minHeight: minHeight, alignment: .leading).contentShape(Rectangle())
     }
 }

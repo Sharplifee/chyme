@@ -193,6 +193,38 @@ public final class AlarmEngine: ObservableObject {
                 if cancelled.count > 60 { cancelled.removeFirst(30) }
                 mirror(ClockCommand(action: "cancelTimer", id: id), when: wasLinked, origin: command)
                 EventLog.action("ios.timer.cancel", ["id": id.uuidString, "linked": wasLinked, "remote": remote])
+            case "updateTimer":
+                // Change a running or paused timer's name, sound or stop times without restarting it.
+                guard let change = command.timer, let index = timers.firstIndex(where: { $0.id == change.id }) else {
+                    if remote { break }
+                    throw ClockError.invalid
+                }
+                let old = timers[index]
+                var timer = old
+                timer.label = change.label.isEmpty ? old.label : change.label
+                timer.soundName = ChymeSound.resolved(change.soundName)
+                timer.autoDismiss = change.autoDismiss
+                timer.vibrationDismiss = change.vibrationDismiss
+                timers[index] = timer
+                #if canImport(AlarmKit)
+                // The ring itself carries the name and sound, so a running timer is re-armed
+                // for the time it has left. Stop times are read when it rings: nothing to re-arm.
+                if !timer.isPaused, timer.label != old.label || timer.soundName != old.soundName {
+                    let remaining = timer.remaining()
+                    if remaining >= 1 {
+                        if (try? AlarmManager.shared.alarms)?.contains(where: { $0.id == timer.id }) == true {
+                            try AlarmManager.shared.cancel(id: timer.id)
+                        }
+                        try await AlarmKitBridge.scheduleCountdown(id: timer.id, duration: remaining, label: timer.label,
+                            sound: timer.soundName, cutoffSeconds: AutoDismiss.earlier(timer.autoDismiss, timer.vibration).seconds)
+                        timers[index].endsAt = .now.addingTimeInterval(remaining)
+                    }
+                }
+                if timer.autoDismiss != timer.vibration { TailRinger.requestPermission() }
+                #endif
+                mirror(ClockCommand(action: "updateTimer", timer: timers[index]), when: timer.isLinked, origin: command)
+                EventLog.action("ios.timer.edit", ["id": timer.id.uuidString, "cutoff": timer.autoDismiss.seconds,
+                                                   "vibration": timer.vibration.seconds, "sound": timer.soundName, "remote": remote])
             case "pauseTimer", "resumeTimer":
                 guard let id = command.id else { throw ClockError.invalid }
                 guard let index = timers.firstIndex(where: { $0.id == id }) else {
