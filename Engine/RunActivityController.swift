@@ -62,8 +62,12 @@ final class RunActivityController {
             return
         }
         var state = ChymeRunAttributes.ContentState(items: shown, more: max(0, all.count - 4), measuredAt: now)
+        // One item: symbol left of the camera, time right of it. Measured in the simulator, this
+        // is the narrowest island (about 255 px vs 313 px with both on the left, where the
+        // system still reserves an empty right side). --qa-left-only shows the other layout.
+        state.split = true
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("--qa-split") { state.split = true }
+        if ProcessInfo.processInfo.arguments.contains("--qa-left-only") { state.split = false }
         #endif
         scheduleRemeasure(shown, timers: timers, now: now)
         // Nothing the island draws changed: leave it alone.

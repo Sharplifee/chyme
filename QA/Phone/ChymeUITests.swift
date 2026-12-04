@@ -99,8 +99,8 @@ final class ChymeUITests: XCTestCase {
         app.activate()
         sleep(4)   // let the event log upload
     }
-    func test4_IslandOneItem() { island(["--qa-timers", "555"], name: "island-1", expand: false) }
-    func test4b_IslandOneItemSplit() { island(["--qa-timers", "555", "--qa-split"], name: "island-1-split", expand: false) }
+    func test4_IslandOneItem() { island(["--qa-timers", "555", "--qa-left-only"], name: "island-1-left-only", expand: false) }
+    func test4b_IslandOneItemSplit() { island(["--qa-timers", "555"], name: "island-1-split", expand: false) }
     func test5_IslandFourItems() { island(["--qa-timers", "555,1500,4500", "--qa-stopwatch"], name: "island-4", expand: true) }
 
     private func allow() {
