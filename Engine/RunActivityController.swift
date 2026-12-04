@@ -54,9 +54,10 @@ final class RunActivityController {
             remeasure?.cancel(); remeasure = nil
             lastState = nil
             guard !activities.isEmpty else { return }
-            Task {
-                for activity in activities { await activity.end(nil, dismissalPolicy: .immediate) }
-                EventLog.action("ios.island.end", ["count": activities.count])
+            let count = activities.count
+            Task.detached {
+                for activity in Activity<ChymeRunAttributes>.activities { await activity.end(nil, dismissalPolicy: .immediate) }
+                EventLog.action("ios.island.end", ["count": count])
             }
             return
         }
@@ -66,9 +67,13 @@ final class RunActivityController {
         if let lastState, lastState.items == state.items, lastState.more == state.more, !activities.isEmpty { return }
         lastState = state
         let content = ActivityContent(state: state, staleDate: nil)
-        if let current = activities.first {
-            for extra in activities.dropFirst() { Task { await extra.end(nil, dismissalPolicy: .immediate) } }
-            Task { await current.update(content) }
+        if !activities.isEmpty {
+            // Looked up inside the task: an Activity can't be handed across tasks.
+            Task.detached {
+                let live = Activity<ChymeRunAttributes>.activities
+                for extra in live.dropFirst() { await extra.end(nil, dismissalPolicy: .immediate) }
+                await live.first?.update(content)
+            }
             EventLog.action("ios.island.update", ["items": shown.count, "more": state.more,
                                                   "kinds": shown.map(\.kind.rawValue).joined(separator: ",")])
             return
