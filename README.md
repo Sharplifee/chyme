@@ -21,3 +21,15 @@ Clock clone - AlarmKit alarms, timers, stopwatch with per-alarm auto-dismiss. iP
 - The All Timers grid is on both the watch and the iPhone. Press and hold any button to rearrange: tap a timer, then tap where it goes; the minus badge removes one; Sort orders them shortest first; Done finishes.
 - The watch app opens on the Timers grid; Back goes to the menu.
 - Complications: Timer (timers only), Stopwatch (stopwatch only), Alarms (next alarm only), Timer with Length (timers only, shows the chosen length when idle), Any Running (whichever is active).
+
+## Dynamic Island (iPhone)
+
+Every running timer and the stopwatch share one Live Activity, so the island shows them together instead of the system picking one.
+
+- One thing running: the left side only, one line, sized to its digits (no empty gap after the time).
+- Two: two stacked lines on the left.
+- Three: two on the left, one on the top right.
+- Four: two on each side. A fifth and beyond are counted in the expanded view ("+1 more running").
+- Press and hold: every item with its name, time, and Pause/Resume and Cancel buttons for timers.
+- Timers are scheduled as one-shot system alarms (no system countdown), because a system countdown adds its own Live Activity per timer. Pause removes the alarm and Resume schedules it again for the time left.
+- Event log: ios.island.start / update / end / failed / disabled / tap, ios.timer.pause / resume.
